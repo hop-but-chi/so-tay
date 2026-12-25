@@ -285,7 +285,7 @@ body.typing .luu.noi .btn{bottom:calc(12px + var(--kb,0px)/var(--g-zoom,1))}
 .tabs .ind{position:absolute;left:6px;top:6px;width:calc((100% - 12px)/4);height:54px;border-radius:27px;background:var(--tint);transition:transform .24s cubic-bezier(.2,1,.3,1),opacity .15s}
 .badge{position:absolute;top:3px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:12px;line-height:1;font-weight:600;display:grid;place-items:center;padding:0 5px}
 body.typing .tabs{display:none}
-#toast-b{white-space:nowrap;flex:none}
+#toast-b,#toast-c{white-space:nowrap;flex:none}.toast.hai{flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:12px 12px 12px 18px;width:min(92vw,400px)}.toast.hai span{flex:1 0 100%}.toast.hai #toast-c{background:var(--ontint);color:var(--tint)}
 #v-hom .tiles{margin-top:12px}#v-hom .spend{margin-top:14px;gap:0;padding:16px 18px}
 .tien{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:end}.tien .big{font-size:30px}.tien .big small{font-size:18px}
 .tien .b14{width:104px;grid-template-columns:1fr;gap:4px;text-align:right}.tien .b14>div{height:34px;gap:3px}.tien .b14 i{border-radius:3px}
@@ -350,6 +350,7 @@ dialog::backdrop{background:rgba(17,17,19,.35)}
     <label class="field"><span id="notelab">Ghi chú</span><input id="note" maxlength="80" placeholder="Tùy chọn · “mua hộ tên” = cho nợ"></label>
   </div>
   <p class="foot" id="ratenote" style="margin:0 4px"></p>
+  <button class="btn plain" type="button" id="sh-du" hidden></button>
   <button class="btn plain" type="button" id="sh-dk" hidden></button>
   <button class="btn danger" type="button" id="sh-del" hidden>Xóa</button>
 </div></dialog>
@@ -376,7 +377,7 @@ dialog::backdrop{background:rgba(17,17,19,.35)}
 </div></dialog>
 
 <dialog id="dlg" class="alert"><div class="box"><p id="dlg-t"></p><div class="acts"><button type="button" id="dlg-no">Hủy</button><button type="button" id="dlg-ok">Đồng ý</button></div></div></dialog>
-<div class="toast" id="toast" role="status"><span id="toast-t"></span><button type="button" id="toast-b" hidden></button></div>
+<div class="toast" id="toast" role="status"><span id="toast-t"></span><button type="button" id="toast-c" hidden></button><button type="button" id="toast-b" hidden></button></div>
 
 <style>
 /* ===== Nối với bộ giao diện chung (giao-dien.js) =====
