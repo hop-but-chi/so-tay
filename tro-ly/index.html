@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Trợ lý</title>
+<meta name="description" content="Trợ lý cá nhân chạy offline: chi tiêu, lịch hẹn, việc cần làm, thói quen, thu chi theo lịch tháng, quỹ tiết kiệm, ai nợ ai.">
+<meta name="apple-mobile-web-app-title" content="Trợ lý">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2">
+<link rel="icon" href="icons/icon-192.png?v=2">
+<link rel="stylesheet" href="fonts/fonts.css">
+<script src="giao-dien.js" data-app="troly"></script>
+<script src="tranh.js"></script>
+<style>
+/* Bản 3: hiện đại, sạch, dễ đọc. Chữ Be Vietnam Pro (đủ dấu tiếng Việt, số đều cột); số tiền luôn ghi đầy đủ "85.000 đ".
+   Mỗi tab một việc: Hôm nay = cần làm gì bây giờ · Tháng = đã xảy ra gì theo ngày · Tiền = tiền đang ở đâu · Việc = danh sách cần xong.
+   Màu mang nghĩa: xanh ngọc = tiền vào / hoàn thành, cam = hôm nay, đỏ = quá hạn / vượt ngân sách, xanh dương = lịch hẹn. */
+:root{color-scheme:light dark;
+ --bg:#FAFAF8;--card:#FFFFFF;--line:#EDEDE9;--sep:#F0F0EC;--ink:#18181B;--ink2:#6B6B66;--ink3:#A3A39D;--fill:#EFEFEB;
+ --tint:#18181B;--ontint:#FFFFFF;--green:#0F766E;--greenbg:#E6F2F0;--red:#B42318;--redbg:#FCEDEB;--orange:#B4531C;--orangebg:#FBEFE6;--blue:#2F6FEB;
+ --shadow:0 1px 2px rgba(24,24,27,.03),0 10px 28px rgba(24,24,27,.05);
+ --h0:#F0F0EC;--h1:#E1E6F5;--h2:#BFCCF0;--h3:#8EA6E8}
+:root[data-gd-mode=dark]{
+ --bg:#111113;--card:#1B1B1E;--line:#2A2A2E;--sep:#26262A;--ink:#F2F2EF;--ink2:#A1A19B;--ink3:#6C6C67;--fill:#26262A;
+ --tint:#F2F2EF;--ontint:#111113;--green:#3CC4B3;--greenbg:#16302D;--red:#FF7A6B;--redbg:#3A1E1B;--orange:#F0A060;--orangebg:#3A2A1C;--blue:#7AA2FF;
+ --shadow:none;--h0:#222226;--h1:#1F2A44;--h2:#2C3F70;--h3:#4766B0}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;overflow-wrap:break-word;background:var(--bg);color:var(--ink);font:16px/1.45 'Be Vietnam Pro',system-ui,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums lining-nums;-webkit-font-smoothing:antialiased;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(120px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+p{margin:0}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px}
+.view{display:flex;flex-direction:column;gap:18px;padding-top:22px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px}
+.head .k{font-size:14px;font-weight:500;color:var(--ink2);display:block;margin-bottom:2px}
+h1{margin:0;font-size:28px;font-weight:700;letter-spacing:-.6px;line-height:1.2}
+.ib{width:44px;height:44px;border-radius:22px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--ink);padding:0;cursor:pointer;flex:none}
+.ib svg{width:20px;height:20px}
+.ib:active{background:var(--fill)}
+.pill{height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--tint);color:var(--ontint);font-size:16px;font-weight:600;cursor:pointer;flex:none}
+.sec{display:flex;flex-direction:column;gap:8px}
+.st{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:18px;line-height:1.25;font-weight:700;letter-spacing:-.2px}
+.st a,.st button{font-size:14px;font-weight:600;color:var(--green);text-decoration:none;border:0;background:none;min-height:44px;min-width:44px;margin:-12px 0;padding:0;text-align:right;cursor:pointer}
+.st small{font-size:14px;font-weight:500;color:var(--ink2);letter-spacing:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:2px 16px}
+.card.pad{padding:16px}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 0;position:relative}
+.row+.row{border-top:1px solid var(--sep)}
+.row .main{flex:1;display:flex;flex-direction:column;gap:1px}
+.row .main>span:first-child,.row .main>b{font-size:16px;font-weight:500;line-height:1.35}
+.row small,.sub{font-size:14px;line-height:1.4;color:var(--ink2);font-weight:400}
+.row .val{white-space:nowrap;font-size:16px;font-weight:600;text-align:right}
+.row.past{opacity:.5}
+.nb{flex:none;width:44px;height:44px;margin-right:-8px;padding:0;border:0;border-radius:22px;background:none;line-height:1;cursor:pointer}
+.row .main.tap{min-height:44px;justify-content:center}
+#tasks>.row{content-visibility:auto;contain-intrinsic-size:auto 58px}
+.tap{cursor:pointer}.tap:active{opacity:.6}
+.chev{color:var(--ink3);font-size:18px;line-height:1}
+.add{color:var(--green);font-weight:600!important}
+.empty{padding:16px 0;color:var(--ink2);font-size:14px}
+.foot{font-size:14px;color:var(--ink2);line-height:1.45;margin:-8px 4px 0}
+.green{color:var(--green)!important}.red{color:var(--red)!important}.muted{color:var(--ink2)!important}
+.tag{flex:none;font-size:12px;font-weight:600;color:var(--ink2);background:var(--fill);border-radius:10px;padding:3px 8px;white-space:nowrap}
+.tag.today{color:var(--orange);background:var(--orangebg)}.tag.late{color:var(--red);background:var(--redbg)}.tag.plain{background:none;font-weight:500;padding:0}
+.time{flex:none;width:56px;font-size:14px;font-weight:600}
+.time.xa{width:68px;font-weight:500;color:var(--ink2)}
+.evbar{flex:none;width:3px;height:30px;border-radius:2px;background:var(--blue)}.evbar.nam{background:var(--orange)}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+button,[role=button]{touch-action:manipulation}
+.chk{position:relative;width:26px;height:26px;flex:none;border-radius:8px;border:1.6px solid var(--ink3);display:grid;place-items:center;background:transparent;padding:0;cursor:pointer;color:#fff}
+.chk svg{width:15px;height:15px;opacity:0}
+/* nút nhìn nhỏ nhưng vùng bấm vẫn đủ 44px */
+.chk::after{content:"";position:absolute;inset:-11px}.mini,.toast button{position:relative}.mini::after,.toast button::after{content:"";position:absolute;inset:-4px 0}
+.chk.on{background:var(--green);border-color:var(--green)}.chk.on svg{opacity:1}
+.done .main>span:first-child{color:var(--ink2);text-decoration:line-through}
+.btn{min-height:52px;border:0;border-radius:16px;background:var(--tint);color:var(--ontint);font-weight:600;font-size:16px;width:100%;cursor:pointer}
+.btn.plain{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--card);color:var(--red);border:1px solid var(--line)}
+.btn:active{opacity:.8}
+.mini{border:0;border-radius:18px;min-height:36px;min-width:44px;padding:0 13px;font-size:14px;font-weight:600;background:var(--fill);color:var(--ink);cursor:pointer;white-space:nowrap;flex:none}
+.mini.pri{background:var(--tint);color:var(--ontint)}
+.seg{display:flex;background:var(--fill);border-radius:14px;padding:3px;gap:2px}
+.seg button{flex:1;border:0;background:transparent;height:44px;border-radius:11px;font-size:16px;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(24,24,27,.10)}
+.field{display:flex;align-items:center;gap:12px;min-height:52px;position:relative}
+.field+.field{border-top:1px solid var(--sep)}
+.field>span{flex:none;min-width:92px;font-size:16px}
+.field input,.field select{flex:1;border:0;background:transparent;font-size:16px;text-align:right;min-height:48px;padding:0;color:var(--ink2);-webkit-appearance:none;appearance:none;width:100%}
+.field input:focus{color:var(--ink);outline:0}
+.field select{direction:rtl}.field select option{direction:ltr}
+.qin{display:flex;align-items:center;gap:10px;height:56px;padding:0 5px 0 18px;border-radius:28px;background:var(--card);border:1px solid var(--line)}
+.qin input{flex:1;border:0;outline:none;background:transparent;font-size:16px;min-height:44px;padding:0}
+.qin input::placeholder{color:var(--ink3)}
+.qin .go{width:44px;height:44px;border-radius:22px;border:0;background:var(--tint);color:var(--ontint);display:grid;place-items:center;cursor:pointer;flex:none}
+.qin .go svg{width:18px;height:18px}
+textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:12px 16px;font-size:16px;min-height:120px;resize:vertical;line-height:1.5}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.bar{height:6px;background:var(--fill);border-radius:3px;margin:8px 0 4px;position:relative;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--ink)}
+.bar.over i{background:var(--red)}
+.bar .mk{position:absolute;top:0;bottom:0;width:2px;background:var(--card)}
+.brow{padding:14px 0;position:relative}
+.brow+.brow,.con+.brow,.row+.brow,.brow+.row{border-top:1px solid var(--sep)}
+.con{padding-left:14px;border-top:1px solid var(--sep)}.brow .t{display:flex;justify-content:space-between;gap:8px;font-size:16px}.brow .t b{font-weight:600;white-space:nowrap}
+.brow small{display:block;font-size:14px;line-height:1.4;color:var(--ink2)}
+.toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-20px);background:var(--tint);color:var(--ontint);padding:8px 8px 8px 18px;min-height:46px;border-radius:23px;font-size:14px;font-weight:500;width:max-content;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s;box-shadow:0 10px 30px rgba(0,0,0,.2);z-index:50;max-width:92vw;display:flex;align-items:center;gap:12px}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast span:only-child{padding-right:10px}
+.toast button{border:0;background:rgba(255,255,255,.18);color:inherit;border-radius:18px;min-height:36px;min-width:44px;padding:0 13px;font-weight:600;cursor:pointer}
+:root[data-gd-mode=dark] .toast button{background:rgba(0,0,0,.12)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+.spend{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow)}
+.spend .k{font-size:14px;font-weight:500;color:var(--ink2)}
+.spend .big{font-size:40px;font-weight:700;letter-spacing:-1px;line-height:1.1}
+.spend .big small{font-size:22px;font-weight:600;color:var(--ink2);letter-spacing:0}
+.split{display:flex;border-top:1px solid var(--sep);padding-top:12px}
+.split>div{flex:1;display:flex;flex-direction:column;gap:2px}
+.split>div+div{border-left:1px solid var(--sep);padding-left:14px}
+.split small{font-size:14px;color:var(--ink2)}.split b{font-size:16px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tile{height:76px;border-radius:18px;border:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;padding:0 4px;background:var(--fill)}
+.tile:active{transform:scale(.96)}
+.tile svg{width:20px;height:20px}
+.tile b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;line-height:1.15;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tile small{font-size:12px;color:var(--ink2)}
+.tile b,.tile small{color:var(--ink)}.tile small{color:var(--ink2)}
+.todo .row .mini{margin-left:-4px}
+.warn{margin:12px 0;padding:14px 16px;border-radius:18px;background:var(--fill);border:1.5px solid var(--red);display:flex;gap:12px;align-items:center;font-size:14px;line-height:1.45}
+.warn[hidden]{display:none}.warn p{margin:0;flex:1}.warn .mini{flex:none}
+</style>
+  <div class="warn" id="warn" role="alert" hidden><p id="warn-t"></p><button type="button" class="mini" data-go="cai" data-muc="c-cao">Mở sao lưu</button></div>
+  <section id="v-hom" class="view">
+    <div class="head"><div><span class="k" id="today"></span><h1>Hôm nay</h1></div>
+      <div class="arrows"><button class="ib" type="button" data-gd-open aria-label="Giao diện" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.500 0 2-1 1.600-2.100-.6-1.600.3-2.900 2-2.900H18a2.700 2.700 0 0 0 2.700-2.800C20.500 7.500 16.700 3.500 12 3.500z"/><path d="M7.800 12.500h.01M9.500 8.300h.01M14.300 7.800h.01" stroke-width="2.600"/></svg></button><button class="ib" type="button" data-go="cai" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></div>
+    <form class="qin" id="quickf"><input id="quickin" maxlength="120" placeholder="Ghi nhanh: cà phê 35k, họp 14h mai…" enterkeyhint="done" autocomplete="off" aria-label="Ghi nhanh"><button class="go" type="submit" aria-label="Ghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></form>
+    <div class="tiles" id="chips" aria-label="Ghi chi nhanh: chạm để ghi, chạm 2 lần để sửa giá"></div>
+    <div class="spend"><div id="spend"></div><div id="vua-wrap" hidden><div id="vua"></div></div></div>
+    <div class="sec"><div class="st">Việc hôm nay<button type="button" data-go="viec">Xem tất cả</button></div><div class="card"><div class="todo" id="todo"></div><div id="agenda"></div></div></div>
+    <details class="cachgo" id="quickprev"><summary>Cách gõ ghi nhanh</summary><p class="foot">Có số tiền → khoản chi · có giờ → lịch hẹn · còn lại → việc. “+2tr …” là tiền vào, “Lan trả 200k” gạch nợ, “mua hộ Lan 200k” là cho nợ, “nợ Thông 150k” là mình nợ, “ăn tối 320k chia 2” ghi phần của mình, “ramen 850 yên” tính theo tỷ giá. Để trống rồi bấm + để mở bảng nhập đầy đủ.</p></details>
+  </section>
+
+<style>
+.arrows{display:flex;gap:6px}
+.sumc{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:6px 16px;box-shadow:var(--shadow)}
+.sumc>div{display:flex;justify-content:space-between;align-items:center;min-height:46px;font-size:16px;color:var(--ink2)}
+.sumc>div+div{border-top:1px solid var(--sep)}
+.sumc b{font-size:16px;font-weight:600;color:var(--ink)}
+.sumc>div:last-child{color:var(--ink);font-weight:600}.sumc>div:last-child b{font-weight:700}
+.dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dow{text-align:center;font-size:12px;font-weight:600;color:var(--ink2);padding-bottom:6px}
+.days{gap:4px}
+.day{border:0;height:50px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;background:transparent;padding:0;position:relative}
+.day .d{font-size:14px;line-height:1.3;font-weight:500}
+.day .a{font-size:12px;color:#3F3F3B;letter-spacing:-.2px;line-height:1.1;white-space:nowrap}
+.day.l0{background:var(--h0)}.day.l1{background:var(--h1)}.day.l2{background:var(--h2)}.day.l3{background:var(--h3)}
+:root[data-gd-mode=dark] .day .a{color:#D8D8D2}
+.day.fut .d{color:var(--ink3)}
+.day.today{outline:2px solid var(--ink);outline-offset:-2px}.day.today .d{font-weight:700}
+.day.sel{background:var(--tint)!important}.day.sel .d,.day.sel .a{color:var(--ontint)}
+.day .dots{position:absolute;top:5px;right:6px;display:flex;gap:2px}
+.day .dots i{width:5px;height:5px;border-radius:50%}
+.day .dots .e{background:var(--blue)}.day .dots .i{background:var(--green)}
+.day.pad{visibility:hidden;pointer-events:none}
+.legend{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding-top:10px;font-size:12px;color:var(--ink2)}
+.legend i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.legend .dot{width:6px;height:6px;border-radius:50%}
+.dhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;font-size:18px;line-height:1.25;font-weight:700}
+.dhead b{font-size:16px;font-weight:600}
+</style>
+  <section id="v-thang" class="view" hidden>
+    <div class="head"><div><span class="k" id="myear"></span><h1 id="mname"></h1></div>
+      <div class="arrows"><button class="ib" type="button" id="mprev" aria-label="Tháng trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><button class="ib" type="button" id="mnext" aria-label="Tháng sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
+    <div class="sumc" id="msum"></div>
+    <div class="sec" id="mcmp-wrap" hidden><div class="st">So với tháng trước</div><div class="card" id="mcmp"></div></div>
+    <div><div class="dow"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div><div class="days" id="days"></div>
+      <div class="legend">Số trong ô: nghìn đồng đã chi · Ít<i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i>Nhiều · <span class="dot" style="background:var(--green)"></span>tiền vào · <span class="dot" style="background:var(--blue)"></span>lịch hẹn</div></div>
+    <div class="sec"><div class="dhead" id="dtitle"></div><div class="card" id="dlist"></div></div>
+    <div class="sec"><div class="st">Thói quen trong tháng</div><div class="card" id="mhab"></div></div>
+    <div class="sec"><div class="st">Chi theo nhóm</div><div class="card" id="mcat"></div>
+      <button class="btn plain" id="copy" type="button">Sao chép tổng kết tháng</button></div>
+  </section>
+
+<style>
+.fund{background:var(--green);color:#fff;border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 14px 30px rgba(15,118,110,.22);cursor:pointer}
+:root[data-gd-mode=dark] .fund{background:#0F5F58;box-shadow:none}
+.fund .top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.fund .k{font-size:14px;color:#CDEAE6}.fund .v{font-size:28px;line-height:1.2;font-weight:700;letter-spacing:-.5px}
+.fund .pct{font-size:14px;font-weight:600;background:rgba(255,255,255,.16);border-radius:12px;padding:5px 10px}
+.fund .fb{height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}.fund .fb i{display:block;height:100%;border-radius:4px;background:#fff}
+.fund small{font-size:14px;line-height:1.4;color:#CDEAE6}
+.dayb{flex:none;width:44px;height:44px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
+.dayb small{font-size:12px;line-height:1;font-weight:500;color:inherit}.dayb b{font-size:16px;line-height:1.1;font-weight:700;margin-top:2px}
+.av{flex:none;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;font-size:14px;font-weight:700}
+.av.me{background:var(--greenbg);color:var(--green)}.av.i{background:var(--redbg);color:var(--red)}
+</style>
+  <section id="v-tien" class="view" hidden>
+    <div class="head"><h1>Tiền</h1><button class="pill" type="button" data-add>Thêm</button></div>
+    <div class="sec" id="dong"></div>
+    <div class="sec" id="funds"></div>
+    <div class="sec"><div class="st">Khoản định kỳ<button type="button" data-go="cai" data-muc="c-rec">Sửa</button></div><div class="card" id="recs"></div></div>
+    <div class="sec"><div class="st">Ai nợ ai</div><div class="card" id="debts"></div></div>
+    <p class="foot">Bỏ tiền vào quỹ, cho mượn hay được trả nợ là chuyển tiền, không cộng vào Tiền vào / Đã chi.</p>
+    <div class="sec"><div class="st" id="budhdr">Ngân sách tháng này</div><div class="card" id="budgets"></div></div>
+    <div class="card"><div class="row tap" data-bank role="button" tabindex="0"><div class="main"><span>Giao dịch ngân hàng</span><small id="bk-tt">Dán thông báo, SMS hoặc email; app tự đọc và bỏ trùng</small></div><span class="chev">›</span></div></div>
+  </section>
+
+  <section id="v-viec" class="view" hidden>
+    <div class="head"><h1>Việc</h1></div>
+    <form class="qin" id="taskf"><input id="taskin" maxlength="100" placeholder="Thêm việc: gọi lại KH thứ 6…" enterkeyhint="done" autocomplete="off" aria-label="Thêm việc"><button class="go" type="submit" aria-label="Thêm việc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></form>
+    <p class="foot" id="taskprev">Gõ kèm hạn nếu có: mai, thứ 6, 20/12…</p>
+    <div class="card" id="tasks"></div>
+    <div class="sec" id="upwrap"><div class="st">Lịch sắp tới</div><div class="card" id="upcoming"></div></div>
+  </section>
+
+<style>
+.muc details+details{border-top:1px solid var(--sep)}.muc details{scroll-margin-top:12px}
+.muc details>:not(summary){margin:0 0 12px}.muc details>.st{margin:16px 0 8px;font-size:16px}
+.muc summary{list-style:none;cursor:pointer}.muc summary::-webkit-details-marker{display:none}
+.muc summary::after{content:"";flex:none;width:8px;height:8px;margin:0 5px;border:solid var(--ink3);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}.muc details[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.muc details.doi summary small::after{content:" · chưa lưu";color:var(--orange);font-weight:600}
+.them{color:inherit}.them select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.them:focus-within{outline:2px solid var(--ink);outline-offset:2px;border-radius:12px}
+/* có thay đổi chưa lưu: nút Lưu nổi trên thanh mục, trên cả bàn phím (--kb) */
+.luu{min-height:52px}.luu.noi .btn{position:fixed;z-index:9;left:50%;width:min(100% - 40px,520px);margin-left:calc(min(100% - 40px,520px)/-2);bottom:calc(92px + env(safe-area-inset-bottom));box-shadow:0 10px 30px rgba(0,0,0,.28)}
+body.typing .luu.noi .btn{bottom:calc(12px + var(--kb,0px)/var(--g-zoom,1))}
+#v-cai:has(.luu.noi){padding-bottom:76px}#v-cai :is(input,textarea){scroll-margin:12px 0 170px}
+</style>
+  <section id="v-cai" class="view" hidden>
+    <div class="head"><h1>Cài đặt</h1><button class="ib" type="button" data-go="hom" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="card"><div class="row tap" data-gd-open role="button" tabindex="0"><div class="main"><span>Giao diện</span><small>Nền, sáng/tối, màu nhấn, cỡ chữ</small></div><span class="chev">›</span></div></div>
+    <div class="card muc">
+      <details id="c-pre"><summary class="row"><span class="main"><span>Ghi chi nhanh</span><small></small></span></summary>
+        <textarea id="s-pre" placeholder="Cà phê | 35k | Ăn uống"></textarea>
+        <p class="foot">Mỗi dòng: tên | số tiền | nhóm (Ăn uống, Mua sắm, Đi lại, Hóa đơn, Khác…). Dùng thẻ bạn chọn gần nhất.</p></details>
+      <details id="c-rec"><summary class="row"><span class="main"><span>Khoản định kỳ hằng tháng</span><small></small></span></summary>
+        <textarea id="s-rec" placeholder="25 | Nhận lương | +17,8tr&#10;5 | Sao kê thẻ UOB One"></textarea>
+        <p class="foot">Mỗi dòng: ngày | nội dung | số tiền (dấu + là tiền vào; để trống nếu chỉ cần nhắc) | đến tháng (tùy chọn, vd 2027-03). Có số tiền thì tới ngày app hỏi để ghi.</p></details>
+      <details id="c-ann"><summary class="row"><span class="main"><span>Ngày quan trọng hằng năm</span><small></small></span></summary>
+        <textarea id="s-ann" placeholder="12/12 | Sinh nhật mẹ | 1967"></textarea>
+        <p class="foot">Mỗi dòng: ngày/tháng | nội dung | năm sinh (tùy chọn, để tính tuổi). Nhắc trước 3 ngày.</p></details>
+      <details id="c-hab"><summary class="row"><span class="main"><span>Thói quen hằng ngày</span><small></small></span></summary>
+        <textarea id="s-hab" placeholder="Đọc sách 30 phút | App Tủ Sách"></textarea>
+        <p class="foot">Mỗi dòng một thói quen (tối đa 8): tên | mô tả ngắn.</p></details>
+      <details id="c-bud"><summary class="row"><span class="main"><span>Ngân sách chi mỗi tháng (đ)</span><small></small></span></summary>
+        <div id="s-bud"></div>
+        <label class="row tap them"><span class="main add">Thêm nhóm</span><span class="chev">+</span><select id="s-them" aria-label="Thêm nhóm ngân sách"></select></label>
+        <p class="foot">Mức dưới là mục tiêu, mức trên là giới hạn. Để trống nếu không đặt.</p></details>
+      <details id="c-card"><summary class="row"><span class="main"><span>Thẻ và phí ngoại tệ (%)</span><small></small></span></summary>
+        <div id="s-cards"></div>
+        <button class="btn plain" type="button" id="addcard">Thêm thẻ</button></details>
+    </div>
+    <div class="luu" id="luu"><button class="btn" type="button" id="s-save">Lưu cài đặt</button></div>
+    <div class="sec"><div class="st">Sao lưu</div><div class="card">
+      <div class="row tap" id="b-exp" role="button" tabindex="0"><span class="main"><span>Sao lưu ra file</span><small>iPhone: chọn Lưu vào Tệp › iCloud Drive</small></span><span class="chev">›</span></div>
+      <label class="row tap"><span class="main"><span>Khôi phục từ file</span><small>Chọn file sao lưu (.json) đã cất</small></span><span class="chev">›</span><input type="file" id="b-file" accept=".json,.txt,application/json,text/plain" hidden></label></div>
+    <button class="btn plain" type="button" id="b-truoc" hidden></button>
+    <p class="foot" style="margin-top:0">Dữ liệu chỉ nằm trên máy này. App nhắc sao lưu mỗi 7 ngày.</p></div>
+    <div class="card muc">
+      <details id="c-cao"><summary class="row"><span class="main"><span>Nâng cao</span><small></small></span></summary>
+        <div class="st">Chuyển dữ liệu bằng mã</div>
+        <button class="btn plain" type="button" id="b-copy">Sao chép mã sao lưu</button>
+        <textarea id="b-in" placeholder="Dán mã sao lưu, cấu hình hoặc gói giao dịch vào đây" aria-label="Mã để khôi phục"></textarea>
+        <button class="btn plain" type="button" id="b-imp">Khôi phục từ mã đã dán</button>
+        <div class="st">Quy tắc nhóm cho giao dịch ngân hàng</div>
+        <textarea id="s-rule" placeholder="NGUYEN VAN B | Tiền nhà&#10;MOMO | Không tính"></textarea>
+        <p class="foot">Mỗi dòng: chữ có trong nội dung giao dịch | nhóm, hoặc “Không tính”. App tự thêm khi bạn đổi nhóm lúc duyệt.</p></details>
+    </div>
+    <p class="foot" id="ver" style="margin:4px"></p>
+  </section>
+</div>
+
+<style>
+.tabs{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10;width:min(100% - 32px,376px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--g-pop);border:1px solid var(--line);border-radius:34px;padding:6px;box-shadow:var(--g-shadow)}
+.tabs button{position:relative;height:54px;padding:0;border:0;border-radius:27px;background:none;color:var(--ink2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;line-height:1.3;font-weight:600;white-space:nowrap;cursor:pointer}
+.tabs button svg{width:23px;height:23px}.tabs button:active svg{transform:scale(.88)}
+.tabs button[aria-current]{color:var(--ontint)}
+.tabs .ind{position:absolute;left:6px;top:6px;width:calc((100% - 12px)/4);height:54px;border-radius:27px;background:var(--tint);transition:transform .24s cubic-bezier(.2,1,.3,1),opacity .15s}
+.badge{position:absolute;top:3px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:12px;line-height:1;font-weight:600;display:grid;place-items:center;padding:0 5px}
+body.typing .tabs{display:none}
+#toast-b{white-space:nowrap;flex:none}
+#v-hom .tiles{margin-top:12px}#v-hom .spend{margin-top:14px;gap:0;padding:16px 18px}
+.tien{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:end}.tien .big{font-size:30px}.tien .big small{font-size:18px}
+.tien .b14{width:104px;grid-template-columns:1fr;gap:4px;text-align:right}.tien .b14>div{height:34px;gap:3px}.tien .b14 i{border-radius:3px}
+.tien .thg{grid-column:1/-1;margin-top:6px;font-size:14px;color:var(--ink2)}.tien .thg b{font-weight:600;color:var(--ink);white-space:nowrap}.tien .thg b.green{color:var(--green)}.tien .thg span{white-space:nowrap}
+#vua-wrap{margin:12px -18px -16px;padding:0 18px;border-top:1px solid var(--sep)}#todo:not(:empty)+#agenda>.row:first-child{border-top:1px solid var(--sep)}
+#quickf{margin-bottom:0}.cachgo{margin:0 4px 4px}.cachgo>summary{min-height:44px;display:flex;align-items:center;font-size:14px;color:var(--ink2);cursor:pointer;list-style:none}.cachgo>summary::-webkit-details-marker{display:none}.cachgo>summary::after{content:"";margin-left:8px;width:7px;height:7px;border:solid currentColor;border-width:0 1.8px 1.8px 0;transform:translateY(-2px) rotate(45deg)}.cachgo[open]>summary::after{transform:translateY(2px) rotate(225deg)}.cachgo .foot{margin-top:0}
+</style>
+<nav class="tabs" data-gd-thanh id="tabs" aria-label="Các trang"><i class="ind" aria-hidden="true"></i>
+  <button type="button" data-go="hom" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.2 12 4l8 7.200V18.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/><path d="M9.500 20v-5.500h5V20"/></svg>Hôm nay</button>
+  <button type="button" data-go="thang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>Tháng</button>
+  <button type="button" data-go="tien"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V7a2.500 2.500 0 0 1 2.500-2.500H16V8"/><rect x="4" y="8" width="16.500" height="12" rx="3"/><path d="M16.500 14h.01" stroke-width="2.800"/></svg>Tiền</button>
+  <button type="button" data-go="viec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="m8.300 12.300 2.600 2.600 4.900-5.400"/></svg>Việc<span class="badge" id="vbadge" hidden></span></button>
+</nav>
+
+<style>
+dialog{border:0;padding:0;background:transparent;color:var(--ink);max-width:none;max-height:none;width:100%;height:100%;margin:0}
+dialog::backdrop{background:rgba(17,17,19,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:var(--bg);border-radius:26px 26px 0 0;padding:0 20px calc(24px + env(safe-area-inset-bottom));max-height:94vh;overflow-y:auto;animation:up .25s cubic-bezier(.2,.9,.3,1);display:flex;flex-direction:column;gap:12px}
+@keyframes up{from{transform:translateY(100%)}}
+.sbar{display:grid;grid-template-columns:minmax(max-content,1fr) minmax(0,auto) minmax(max-content,1fr);align-items:center;min-height:60px;position:sticky;top:0;background:var(--bg);z-index:1}
+.sbar b{font-size:18px;font-weight:700;text-align:center;line-height:1.25;padding:6px 10px;overflow-wrap:anywhere}
+.sbar button{border:0;background:transparent;font-size:16px;color:var(--ink2);min-height:44px;min-width:44px;cursor:pointer;padding:0}
+.sbar button:last-child{justify-self:end;font-weight:600;color:var(--ontint);background:var(--tint);border-radius:22px;padding:0 18px}.sbar button:first-child{justify-self:start;text-align:left}
+.amtbox{text-align:center;padding:12px 0 2px}
+.amtbox input{border:0;background:transparent;text-align:center;font-size:44px;font-weight:700;letter-spacing:-1px;width:100%;outline:0}
+.amtbox input::placeholder{color:var(--ink3)}
+.amtbox.in input{color:var(--green)}
+.amtbox .sub{min-height:20px}
+.qbox{text-align:left}
+.qbox input{font-size:18px;font-weight:500;letter-spacing:0;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:0 16px;min-height:54px}
+.qbox .sub{margin:8px 4px 0}
+.alert .box{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:290px;background:var(--card);border-radius:22px;text-align:center;overflow:hidden}
+.alert p{padding:20px 18px;font-size:16px;line-height:1.45}
+.alert .acts{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--sep)}
+.alert .acts button{border:0;background:transparent;min-height:50px;font-size:16px;color:var(--ink2);cursor:pointer;padding:0 6px}
+.alert .acts button+button{border-left:1px solid var(--sep);font-weight:600;color:var(--ink)}
+#fm-info{margin:0 4px}
+.sheet:focus,.sheet:focus-visible{outline:0}
+#bk-list{display:flex;flex-direction:column;gap:22px}
+#bank .sheet{gap:16px}
+</style>
+<dialog id="sheet"><div class="sheet" role="document">
+  <div class="sbar"><button type="button" id="sh-cancel">Hủy</button><b id="sh-title">Khoản mới</b><button type="button" id="sh-save">Thêm</button></div>
+  <div class="seg" id="kindseg" role="group" aria-label="Loại"><button type="button" data-kind="out" aria-pressed="true">Tiền ra</button><button type="button" data-kind="in" aria-pressed="false">Tiền vào</button><button type="button" data-kind="ev" aria-pressed="false">Lịch hẹn</button></div>
+  <div class="amtbox" id="amtbox"><input id="amt" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Số tiền"><p class="sub" id="fxprev" aria-live="polite">Gõ 50k, 1,5tr, 1tr2 hoặc 85000</p></div>
+  <div class="amtbox qbox" id="evbox" hidden><input id="qtext" placeholder="Họp KH 14h30 mai" autocomplete="off" aria-label="Gõ nhanh lịch hẹn"><p class="sub" id="qprev"></p></div>
+  <div class="card" id="g-ev" hidden>
+    <label class="field"><span>Tiêu đề</span><input id="ev-title" maxlength="100" placeholder="Bắt buộc"></label>
+    <label class="field"><span>Ngày</span><input id="ev-date" type="date"></label>
+    <label class="field"><span>Bắt đầu</span><input id="ev-time" type="time"></label>
+    <label class="field"><span>Kết thúc</span><input id="ev-end" type="time"></label>
+    <label class="field"><span>Địa điểm</span><input id="ev-place" maxlength="100" placeholder="Tùy chọn"></label>
+    <label class="field"><span>Ghi chú</span><input id="ev-note" maxlength="200" placeholder="Tùy chọn"></label>
+  </div>
+  <button class="btn plain" type="button" id="sh-ics" hidden>Lưu và thêm vào Lịch iPhone</button>
+  <div class="card" id="g-money">
+    <label class="field"><span>Loại tiền</span><select id="cur"></select></label>
+    <label class="field" id="f-rate" hidden><span id="ratelab">Tỷ giá</span><input id="rate" inputmode="decimal" placeholder="Tỷ giá bán của ngân hàng"></label>
+    <label class="field"><span>Nhóm</span><select id="cat"></select></label>
+    <label class="field" id="f-card"><span>Thẻ / nguồn</span><select id="card"></select></label>
+    <label class="field"><span>Ngày</span><input id="dt" type="date"></label>
+    <label class="field"><span id="notelab">Ghi chú</span><input id="note" maxlength="80" placeholder="Tùy chọn · “mua hộ tên” = cho nợ"></label>
+  </div>
+  <p class="foot" id="ratenote" style="margin:0 4px"></p>
+  <button class="btn plain" type="button" id="sh-dk" hidden></button>
+  <button class="btn danger" type="button" id="sh-del" hidden>Xóa</button>
+</div></dialog>
+
+<dialog id="form"><div class="sheet" role="document">
+  <div class="sbar"><button type="button" id="fm-cancel">Hủy</button><b id="fm-title"></b><button type="button" id="fm-save">Lưu</button></div>
+  <p class="sub" id="fm-info"></p>
+  <div class="card" id="fm-body"></div>
+  <p class="foot" id="fm-foot" style="margin:0 4px"></p>
+  <div id="fm-extra" style="display:flex;flex-direction:column;gap:10px"></div>
+</div></dialog>
+
+<dialog id="bank"><div class="sheet" role="document">
+  <div class="sbar"><button type="button" id="bk-close">Đóng</button><b>Giao dịch ngân hàng</b><span></span></div>
+  <p class="foot" id="bk-msg" role="status" hidden></p>
+  <div id="bk-list"></div>
+  <button class="btn" type="button" id="bk-save" hidden></button>
+  <div class="card"><div class="row tap" id="bk-auto" role="switch" tabindex="0"><div class="main"><span>Tự ghi, không cần duyệt</span><small>Áp dụng khi nhận từ Gmail và Phím tắt. Khoản nghi trùng, ngoại tệ, trả nợ, thiếu ngày hoặc từ 5 triệu đồng vẫn chờ bạn xem.</small></div><span class="val" id="bk-auto-v"></span></div></div>
+  <div class="sec"><div class="st">Tự đọc từ Gmail</div><div class="card" id="gm-card"></div>
+  <p class="foot" id="gm-foot"></p></div>
+  <div class="sec"><div class="st">Dán thông báo</div><textarea id="bk-in" placeholder="Dán thông báo, SMS, email, hoặc chữ chép từ ảnh màn hình chuyển khoản"></textarea>
+  <button class="btn plain" type="button" id="bk-read">Đọc nội dung đã dán</button>
+  <p class="foot">Để trống rồi bấm thì app lấy từ bộ nhớ tạm. Nội dung chỉ xử lý trên máy này; app không lưu số dư.</p></div>
+</div></dialog>
+
+<dialog id="dlg" class="alert"><div class="box"><p id="dlg-t"></p><div class="acts"><button type="button" id="dlg-no">Hủy</button><button type="button" id="dlg-ok">Đồng ý</button></div></div></dialog>
+<div class="toast" id="toast" role="status"><span id="toast-t"></span><button type="button" id="toast-b" hidden></button></div>
+
+<style>
+/* ===== Nối với bộ giao diện chung (giao-dien.js) =====
+   Chữ nằm thẳng trên nền chuyển màu dùng --g-sky2 (đậm hơn); chữ phụ trong thẻ dùng --g-ink2.
+   Màu mang nghĩa giữ nguyên: xanh ngọc = tiền vào, đỏ = quá hạn. Màu nhấn chỉ dùng cho dấu tích, thêm mới, hôm nay, bản đồ chi tiêu. */
+:root[data-gd-mode]{--bg:var(--g-pop);--card:var(--g-card);--line:var(--g-line);--sep:var(--g-line);--ink:var(--g-ink);--ink2:var(--g-sky2);--ink3:var(--g-ink3);--fill:var(--g-fill);--tint:var(--g-pri);--ontint:var(--g-onpri);--shadow:var(--g-shadow);
+ --h0:color-mix(in srgb,var(--g-card) 62%,transparent);--h1:color-mix(in srgb,var(--g-acc) 18%,var(--g-pop));--h2:color-mix(in srgb,var(--g-acc) 32%,var(--g-pop));--h3:color-mix(in srgb,var(--g-acc) 48%,var(--g-pop))}
+body{background:transparent;font-family:var(--g-font)}
+.view{zoom:var(--g-zoom)}
+.card,.spend,.sumc,.qin,.ib,.tile,.tabs,.sheet,.alert .box,.warn,.btn.plain,.seg,textarea{--ink2:var(--g-ink2)}
+.card,.spend,.sumc,.qin,.btn.plain,textarea,.view .ib{box-shadow:var(--g-shadow)}
+.sheet .card{box-shadow:none;background:var(--g-fill)}.sheet .seg button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--g-on)}.seg{background:var(--g-seg)}
+.qin input::placeholder,textarea::placeholder{color:var(--g-ink2)}
+.st a,.st button{color:var(--ink)}.add{color:var(--g-acc)}
+.chk.on{background:var(--g-accfill);border-color:var(--g-accfill)}
+.day.today{outline-color:var(--g-acc)}.day:not(.sel) .a{color:var(--g-ink)}.day.fut .d{color:var(--g-sky2);opacity:.75}
+.bar i{background:var(--g-acc)}.bar{background:var(--g-fill2)}
+/* kiểu Kính: thẻ chỉ trong mờ, không backdrop-filter (nền là dải màu mịn nên nhìn như nhau mà máy phải làm mờ lại mỗi khung hình) */
+:root[data-gd-look=kinh] :is(.sheet,.alert .box){--card:var(--g-pop)}
+/* Tranh sticker và thẻ màu */
+.tile{height:auto;min-height:108px;padding:6px 3px;border-radius:22px;gap:2px;--ink:#13231d;--ink2:#2f4139;color:#13231d}.tile svg{width:50px;height:50px;margin-bottom:3px}
+:root[data-gd-mode] .tile.c0{background:#ffd970}:root[data-gd-mode] .tile.c1{background:#c5ec7d}:root[data-gd-mode] .tile.c2{background:#93d3ff}:root[data-gd-mode] .tile.c3{background:#ffb5a7}:root[data-gd-mode] .tile.c4{background:#86dcc6}:root[data-gd-mode] .tile.c5{background:#ffb27a}
+.tile:not([class*=" c"]){background:var(--g-fill);--ink:var(--g-ink);--ink2:var(--g-ink2)}
+:root[data-gd-mode] .dayb[class*=" c"]{color:#13231d}:root[data-gd-mode] .dayb.c0{background:#ffd970}:root[data-gd-mode] .dayb.c1{background:#c5ec7d}:root[data-gd-mode] .dayb.c2{background:#93d3ff}:root[data-gd-mode] .dayb.c3{background:#ffb5a7}:root[data-gd-mode] .dayb.c4{background:#86dcc6}:root[data-gd-mode] .dayb.c5{background:#ffb27a}
+.fund.the-mau,:root[data-gd-mode=dark] .fund.the-mau{--mau:#c5ec7d;background-color:var(--mau);background-image:var(--van);color:#13231d;box-shadow:var(--g-shadow);min-height:172px;padding:20px;overflow:hidden}
+.fund.the-mau .k,.fund.the-mau small{color:#2f4139}.fund.the-mau .v{margin-top:2px}.fund.the-mau .pct{background:#13231d;color:#fff}.fund.the-mau .fb{background:rgba(19,35,29,.16);margin-right:108px;margin-top:auto}.fund.the-mau .fb i{background:#13231d}.fund.the-mau small{margin-right:108px}
+.fund.the-mau .tranh{position:absolute;right:14px;bottom:12px;width:96px;height:96px}
+.b14{display:grid;grid-template-columns:1fr auto;gap:6px 0}.b14>div{grid-column:1/-1;height:46px;display:flex;align-items:flex-end;gap:5px}.b14 i{flex:1;border-radius:4px;background:var(--g-fill2)}.b14 i.now{background:var(--g-acc)}.b14 small{font-size:12px;color:var(--g-ink2)}
+/* ===== Chuyển động ===== */
+.view{animation:vao .18s cubic-bezier(.2,1,.3,1)}:root[data-gd-vt] .view{animation:none}@keyframes vao{from{opacity:.4;transform:translateY(6px)}}
+.lan{display:inline-block;animation:lan .24s cubic-bezier(.2,1,.3,1) backwards}@keyframes lan{from{transform:translateY(55%);opacity:0}}
+.b14.moc i{transform-origin:50% 100%;animation:moc .22s calc(var(--i)*6ms) cubic-bezier(.2,1,.3,1) backwards}@keyframes moc{from{transform:scaleY(0)}}
+.tile{transition:transform .12s ease-out}.tile svg{transition:transform .2s cubic-bezier(.3,1.6,.5,1)}.tile:active svg{transform:translateY(-4px) rotate(-6deg) scale(1.08)}
+.tile.vua svg{animation:nhay .25s cubic-bezier(.3,1.4,.5,1)}@keyframes nhay{0%{transform:none}35%{transform:translateY(-12px) rotate(-8deg) scale(1.1)}100%{transform:none}}
+.chk{transition:transform .2s cubic-bezier(.3,1.7,.5,1)}.chk:active{transform:scale(.86)}
+.pill,.btn,.mini,.ib,.qin .go{transition:transform .12s ease-out}.pill:active,.btn:active,.mini:active,.ib:active,.qin .go:active{transform:scale(.96)}
+/* đóng bảng nhập thì trượt xuống theo đường đã mở; trong lúc trượt không chặn thao tác */
+@supports (transition-behavior:allow-discrete){dialog{position:fixed;inset:0;z-index:40;transition:display .2s allow-discrete,overlay .2s allow-discrete}.alert .box{transition:opacity .2s}dialog .sheet{transition:transform .2s cubic-bezier(.4,0,.7,.2)}dialog:not([open]){pointer-events:none}dialog:not([open]) .sheet{transform:translateY(100%);animation:none}dialog:not([open]) .box{opacity:0}dialog::backdrop{transition:background-color .2s,display .2s allow-discrete,overlay .2s allow-discrete}dialog:not([open])::backdrop{background-color:transparent}}
+@media(max-width:380px){#s-bud .field{flex-wrap:wrap}#s-bud .field>span{flex:1 0 100%}}:root[data-gd-size=lon] #s-bud .field{flex-wrap:wrap}:root[data-gd-size=lon] #s-bud .field>span{flex:1 0 100%}
+</style>
+<script src="calc.js"></script>
+<script src="bank.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

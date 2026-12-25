@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sổ từ N5</title>
+<meta name="description" content="Sổ từ vựng tiếng Nhật N5: học và ôn thẻ, nghe, ngữ pháp, Kanji, chạy offline.">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ từ N5">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="fonts/fonts.css">
+<script src="giao-dien.js" data-app="n5"></script>
+<script src="tranh.js"></script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <p class="hdate"><span class="app">Sổ từ <span class="jp">N5</span></span><span id="hdate"></span></p>
+    <h1 id="vtitle">Chào bạn</h1>
+  </div>
+  <div class="row hact">
+    <span class="streak" id="hStreakPill" title="Số ngày học liên tiếp"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2c1 3.5 5 6 5 10.5A5 5 0 0 1 7 12.5c0-2 1-3.2 2-4 .2 1.8 1 3 2.3 3C11 8 10.5 5 12 2z"/></svg><b id="hStreak2">0</b>&nbsp;ngày</span>
+    <button id="gdBtn" type="button" data-gd-open aria-label="Giao diện" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.500 0 2-1 1.600-2.100-.6-1.600.3-2.900 2-2.900H18a2.700 2.700 0 0 0 2.700-2.800C20.500 7.500 16.700 3.500 12 3.500z"/><path d="M7.800 12.500h.01M9.500 8.300h.01M14.300 7.800h.01" stroke-width="2.600"/></svg></button>
+    <button id="furiBtn" type="button" aria-pressed="true">Furigana: bật</button>
+    <span class="sync" id="sync">Đang tải…</span>
+  </div>
+</header>
+<p class="warnbar hide" id="warn" role="alert"></p>
+<nav aria-label="Mục" data-gd-thanh>
+  <a href="#on-tap" data-v="on-tap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="nl">Hôm nay</span></a>
+  <a href="#ngu-phap" data-v="ngu-phap"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="13" height="16" rx="2.5"/><path d="M20 7v11a3 3 0 0 1-3 3H8"/></svg><span class="nl">Bài học</span></a>
+  <a href="#nghe" data-v="nghe"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg><span class="nl">Nghe</span></a>
+  <a href="#kiem-tra" data-v="kiem-tra"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8l1.5 1.5L13 7M9 14h6M9 17h4"/></svg><span class="nl">Kiểm tra</span></a>
+  <a href="#tra-cuu" data-v="tra-cuu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="nl">Tra cứu</span></a>
+</nav>
+
+<section id="v-on-tap">
+  <div class="subseg" role="group" aria-label="Hôm nay"><a href="#on-tap" data-sv="on-tap">Kế hoạch</a><a href="#tien-do" data-sv="tien-do">Tiến độ</a></div>
+  <div id="home">
+    <div id="deRow"></div>
+    <div class="plan" id="plan"></div>
+    <div id="vaoRow"></div>
+    <div id="bkRow"></div>
+    <details class="more" id="keBox"><summary><span><b>Cài đặt kế hoạch</b><small class="hocHet" id="hocHet"></small></span></summary>
+      <div class="setup">
+        <div><label for="sMax">Học tới bài</label><select id="sMax"></select></div>
+        <div><label for="sPer">Từ mới mỗi ngày</label><select id="sPer"><option value="">Theo kế hoạch</option><option>5</option><option>10</option><option>15</option><option>20</option></select></div>
+      </div>
+      <div class="row"><button type="button" data-vao="mo">Kiểm tra đầu vào</button><span class="note">Đã học ở ngoài thì khỏi học lại từ bài 1</span></div>
+    </details>
+    <details class="more" id="moreBox"><summary>Luyện thêm</summary>
+      <div class="viec" id="viec" role="group" aria-label="Chọn cách luyện">
+        <button type="button" data-viec="srs"><b>Theo lịch ôn</b><small>Thẻ đến hạn và từ mới hôm nay</small></button>
+        <button type="button" data-viec="lesson"><b>Luyện theo bài</b><small>Tất cả từ của một bài</small></button>
+        <button type="button" data-viec="hard"><b>Ôn từ hay quên</b><small>Những từ từng bấm Quên</small></button>
+      </div>
+      <div class="setup">
+        <div id="sPLwrap" class="hide"><label for="sPL">Bài cần luyện</label><select id="sPL"></select></div>
+        <div><label for="sMode">Kiểu hỏi (dùng cho cả thẻ trong kế hoạch)</label><select id="sMode"><option value="mix">Trộn tất cả</option><option value="k2r">Nhìn từ → đọc &amp; nghĩa</option><option value="m2w">Nghĩa → nói từ</option><option value="listen">Nghe → nghĩa</option><option value="sent">Nghe cả câu → hiểu &amp; nhắc lại</option></select></div>
+      </div>
+      <div class="row"><button class="pri" id="startBtn" type="button">Bắt đầu</button><span class="note" id="startNote"></span></div>
+    </details>
+    <p class="note">Mẹo: tự nói đáp án thành tiếng trước khi lật thẻ, vì tự nhớ lại giúp nhớ lâu hơn đọc lại.<span class="maytinh"> Phím tắt: Space để lật thẻ; 1, 2, 3 để chọn Quên, Nhớ, Dễ; Ctrl+Z để hoàn tác.</span></p>
+  </div>
+  <div id="sess" class="hide">
+    <div class="hocb"><button id="quitBtn" type="button" aria-label="Dừng phiên học"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="bar"><i id="pbar" style="width:0"></i></div><span id="demThe" aria-live="polite"></span><button type="button" id="undoBtn" class="undo hide">Hoàn tác</button><button type="button" class="jp" id="furi2" aria-label="Bật tắt furigana">ふ</button></div>
+    <div class="card" id="card"></div>
+    <div class="row" style="justify-content:center;margin-top:14px" id="flipRow"><button class="pri" id="flipBtn" type="button">Lật thẻ</button></div>
+    <div class="grades hide" id="grades">
+      <button class="g0" data-g="0" type="button">Quên<small id="t0"></small></button>
+      <button class="g1" data-g="1" type="button">Nhớ<small id="t1"></small></button>
+      <button data-g="2" type="button">Dễ<small id="t2"></small></button>
+    </div>
+  </div>
+  <div id="vao" class="hide"></div>
+  <div id="done" class="hide card"></div>
+</section>
+
+<section id="v-ngu-phap" class="hide">
+  <div class="subseg" role="group" aria-label="Bài học"><a href="#ngu-phap" data-sv="ngu-phap">Ngữ pháp &amp; hội thoại</a><a href="#kanji" data-sv="kanji">Kanji</a></div>
+  <div id="gsrsBar"></div>
+  <div id="gsrs" class="hide"></div>
+  <div class="chips" id="gchips"></div>
+  <div id="gbody"></div>
+</section>
+
+<section id="v-nghe" class="hide">
+  <div id="talk" class="tkw hide"></div>
+  <div id="nbody"></div>
+</section>
+
+<section id="v-kanji" class="hide">
+  <div class="subseg" role="group" aria-label="Bài học"><a href="#ngu-phap" data-sv="ngu-phap">Ngữ pháp &amp; hội thoại</a><a href="#kanji" data-sv="kanji">Kanji</a></div>
+  <p class="note">103 chữ Hán trình độ N5. Bấm vào một chữ để xem âm đọc, Hán Việt, bộ thủ, cách nhớ và các từ trong sổ có chữ đó. Cách nhớ là hình ảnh gợi ý để dễ nhớ, không phải nguồn gốc chính xác của chữ.</p>
+  <div id="kdetail"></div>
+  <div class="kgrid" id="kgrid"></div>
+  <p class="note nguon">Thứ tự nét: KanjiVG © Ulrich Apel, CC BY-SA 3.0.</p>
+</section>
+
+<section id="v-kiem-tra" class="hide">
+  <div id="tbody"></div>
+</section>
+
+<section id="v-tra-cuu" class="hide">
+  <input class="search jp" id="q" type="search" placeholder="Tìm: 学生, がくせい, gakusei, học sinh, hoc sinh…" autocomplete="off">
+  <div class="chips" id="lchips"></div>
+  <p class="count" id="count"></p>
+  <div class="list" id="list"></div>
+</section>
+
+<section id="v-tien-do" class="hide">
+  <div class="subseg" role="group" aria-label="Hôm nay"><a href="#on-tap" data-sv="on-tap">Kế hoạch</a><a href="#tien-do" data-sv="tien-do">Tiến độ</a></div>
+  <div class="figs" id="pfigs"></div>
+  <details class="rmore" id="pThem"><summary>Xem thêm</summary><div class="figs" id="pfigs2"></div></details>
+  <h2>Theo từng bài</h2>
+  <div id="lessons"></div>
+  <p class="key"><i class="mau a"></i> đã thuộc (qua mốc ôn 7 ngày) <i class="mau b"></i> đang học</p>
+  <h2>28 ngày gần nhất</h2>
+  <div class="cal" id="cal"></div>
+  <p class="key">Màu càng đậm, càng nhiều thẻ đã ôn trong ngày.</p>
+  <h2>Từ hay quên</h2>
+  <div class="list" id="hard"></div>
+  <h2>Dữ liệu</h2>
+  <div class="offl" id="offl"></div>
+  <div class="row"><button id="bkBtn" type="button" class="pri">Sao lưu tiến độ</button><button id="rsBtn" type="button">Nhận từ file</button><input type="file" id="rsFile" accept=".json,.txt,application/json,text/plain" class="hide"><span class="note" id="bkNote" role="status"></span></div>
+  <p class="note">Chuyển sang máy khác: bấm <b>Sao lưu tiến độ</b>, gửi file sang máy kia (iPhone: AirDrop, Zalo hoặc Lưu vào Tệp), rồi mở app ở máy kia và bấm <b>Nhận từ file</b>. Tiến độ hai máy được gộp lại, không mất bài của máy nào.</p>
+  <details class="rmore" id="maBox"><summary>Cách khác: chuyển bằng mã</summary>
+    <div class="row"><button id="cpBtn" type="button">Sao chép mã</button><button id="ptBtn" type="button">Dán mã</button></div>
+    <div id="codeWrap" class="hide"><textarea id="codeBox" aria-label="Mã chuyển tiến độ" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea><div class="row" style="margin-top:8px"><button type="button" class="pri" id="codeOk">Nhận mã này</button></div></div>
+  </details>
+  <div class="row"><button id="resetBtn" type="button">Xóa toàn bộ tiến độ</button><span class="note" id="resetNote"></span></div>
+</section>
+</div>
+
+<script src="tranh-tu.js"></script>
+<script src="am-thanh.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
