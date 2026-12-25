@@ -86,6 +86,11 @@ const laLuong = n => {
 };
 const khacLuong = n => KHAC_LUONG.test(' ' + C.fold(n || '').replace(/[^a-z0-9]+/g, ' ') + ' ');
 function khopDK(r, t) {
+  if (r.ho) return false; // trả góp mua hộ: ghi vào Ai nợ ai, không phải khoản chi
+  if (r.tg) { // gõ tay “trả góp máy lạnh 3tr1”: phải nói là trả góp, và không nhắc tới món nào khác. Mua món khác ở cùng nơi, hay trùng số tiền, không phải là trả một kỳ
+    const tu = x => C.fold(x || '').replace(/(^|[^a-z0-9])(?:ky|dot|lan|thang) (?:thu )?\d+(?:\/\d+)?/g, ' ').split(/[^a-z0-9]+/).filter(y => y && !GOP_BO.has(y)), a = tu(r.t), b = tu(t.note);
+    return t.kind === 'out' && laGop(t.note) && b.every(x => a.includes(x)) && Math.abs(t.vnd - r.amt) <= (b.length ? r.amt * .05 : GOP_LE);
+  }
   const k = r.kind || 'out', luong = k === 'in' && t.cat === 'luong' && nhomDK(r.t, true) === 'luong' && laLuong(t.note); // lương thực nhận mỗi tháng lệch vì công, thuế
   if (!(r.amt > 0) || t.kind !== k || Math.abs(t.vnd - r.amt) > r.amt * (luong ? .2 : .05) + 1e-6) return false;
   const doan = nhomDK(r.t, k === 'in'), c = r.cat || doan, ten = String(t.note || '').trim(), a = tachTen(r.t), b = tachTen(ten);
@@ -96,8 +101,11 @@ function khopDK(r, t) {
   return trungTen(a, b);
 }
 // Khoản định kỳ vừa thêm (hoặc từ bản cũ): khoản tháng này đã ghi tay từ trước mà khớp một đối một thì tính là đã ghi. Trả về tên các khoản đã gắn.
+const GOP_BO = new Set('tra gop da vua moi xong tien khoan ky dot thang nay cho cua cai mon installment'.split(' ')), GOP_LE = 1000; // ngân hàng làm tròn mỗi kỳ có thể lệch vài đồng
+const laGop = n => / (?:tra gop|installment) /.test(' ' + C.fold(n || '').replace(/[^a-z0-9]+/g, ' ') + ' '); // “góp quỹ lớp”, “đóng góp từ thiện” không phải trả góp
+const trongKy = (r, ym) => !(r.until && ym > r.until) && !(r.tu && ym < r.tu.slice(0, 7)); // kỳ ym có thuộc khoản này không: trả góp có thể bắt đầu từ tháng sau
 function ganCu(s, moi) {
-  const ym = key(new Date()).slice(0, 7), mo = s.cfg.recurring.filter(r => !(r.until && ym > r.until) && !s.recDone[ym + '|' + r.id]), da = new Set(Object.values(s.recDone));
+  const ym = key(new Date()).slice(0, 7), mo = s.cfg.recurring.filter(r => trongKy(r, ym) && !s.recDone[ym + '|' + r.id]), da = new Set(Object.values(s.recDone));
   const tx = s.tx.filter(t => t.date.startsWith(ym) && !da.has(t.id) && t.dk !== 0), ten = [];
   for (const r of moi) { if (!mo.includes(r)) continue; const k = tx.filter(t => khopDK(r, t)); if (k.length !== 1 || mo.filter(x => khopDK(x, k[0])).length !== 1) continue; s.recDone[ym + '|' + r.id] = k[0].id; k[0].dk = 1; ten.push(r.t); }
   return ten;
@@ -143,12 +151,13 @@ function normalize(o) {
 function giveIds(list, old) {
   const free = (old || []).slice(), take = f => { const i = free.findIndex(f); return i < 0 ? null : free.splice(i, 1)[0]; };
   const link = list.map(r => r.id ? r : null);
-  for (const same of [(r, o) => o.day === r.day && o.t === r.t && o.amt === r.amt, (r, o) => o.day === r.day && o.t === r.t, (r, o) => C.fold(o.t) === C.fold(r.t), (r, o) => o.day === r.day && o.amt === r.amt])
+  for (const same of [(r, o) => o.day === r.day && o.t === r.t && o.amt === r.amt, (r, o) => o.day === r.day && o.t === r.t, (r, o) => C.fold(o.t) === C.fold(r.t), (r, o) => o.amt === r.amt && (o.tg ? o.until === r.until : o.day === r.day)])
     list.forEach((r, i) => { if (!link[i]) link[i] = take(o => same(r, o)); });
   const used = new Set(link.filter(Boolean).map(o => o.id));
   return list.map((r, i) => {
     const o = link[i]; if (o === r) return r;
-    if (o) return Object.assign({}, r, { id: o.id, tu: o.tu }, o.t === r.t && (o.kind || 'out') === (r.kind || 'out') && o.cat ? { cat: o.cat } : {});
+    const cung = o && (o.kind || 'out') === (r.kind || 'out');
+    if (o) return Object.assign({}, r, { id: o.id, tu: o.tu }, cung && (o.t === r.t || o.tg) && o.cat ? { cat: o.cat } : {}, cung && o.tg ? { tg: 1, ...(o.mua ? { mua: o.mua } : {}) } : {}, cung && o.ho ? { ho: o.ho } : {}, cung && o.card ? { card: o.card } : {});
     let id = r.day + '|' + r.t, k = 1; while (used.has(id)) id = r.day + '|' + r.t + '#' + (++k); used.add(id);
     return Object.assign({}, r, { id });
   });
@@ -178,7 +187,10 @@ try { navigator.storage && navigator.storage.persist && navigator.storage.persis
 
 /* ---------- thông báo, hỏi, biểu mẫu ---------- */
 let tt;
+// Bảng đang mở che mọi thứ nằm ngoài nó, kể cả thông báo và nút Hoàn tác: thông báo phải nằm trong bảng trên cùng
+const datToast = () => { const d = ['#dlg', '#form', '#sheet', '#bank'].map(q => $(q)).find(d => d && d.open) || document.body, el = $('#toast'); if (el.parentNode !== d) d.append(el); };
 function toast(t, ms, label, fn) {
+  datToast();
   if (SAVE_ERR && (LOCKED || /^CHƯA LƯU/.test(SAVE_ERR)) && /^(Đã |Tiền vào|Lịch hẹn)/.test(t) && !/^Đã sao chép/.test(t)) t = 'Chưa lưu được vào máy · ' + t.replace(/^Đã /, '');
   const el = $('#toast'), b = $('#toast-b');
   $('#toast-t').textContent = String(t).replace(/\S{31,}/g, x => x.slice(0, 28) + '…'); b.hidden = !label; b.textContent = label || ''; b.onclick = label ? () => { el.classList.remove('show'); fn(); } : null;
@@ -214,7 +226,7 @@ function veQuanh(f) { // mọi thứ trừ các ô nhập
 // Cửa sổ khác lưu thì dữ liệu được nạp lại; lamMoiForm dựng lại từ mục mới nhất, ô nào bạn đã sửa thì giữ chữ của bạn.
 const timMa = (ds, id) => (ds === 'wait' ? S.bank.wait : S[ds]).find(x => x.id === id);
 const moForm = (lay, lam) => openForm(Object.assign(lam(lay()), { lay, lam })), maForm = (ds, id, lam) => moForm(() => timMa(ds, id), lam);
-const MAT_CHU = 'Mục này vừa bị xóa hoặc đã xử lý ở cửa sổ khác. Chưa lưu gì, bấm Hủy để đóng.';
+const MAT_CHU = 'Mục này vừa bị xóa, hoàn tác hoặc đã xử lý ở cửa sổ khác. Chưa lưu gì, bấm Hủy để đóng.';
 function lamMoiForm() {
   if (!$('#form').open || !FORM || !FORM.lay) return; const { lay, lam } = FORM, o = lay();
   FORM.mat = !o; if (!o) { $('#fm-info').textContent = MAT_CHU; $('#fm-info').hidden = false; return; }
@@ -257,11 +269,15 @@ const recKey = (ym, r) => ym + '|' + r.id;
 /* ---------- các nguồn "cần để ý" dùng chung cho Hôm nay, Sắp tới, huy hiệu ---------- */
 const ngayKy = (r, ym) => ym + '-' + pad(Math.min(r.day, new Date(+ym.slice(0, 4), +ym.slice(5), 0).getDate())); // tháng thiếu ngày thì lấy ngày cuối tháng
 const thangTruoc = ym => ymOf(new Date(+ym.slice(0, 4), +ym.slice(5) - 2, 1)), thang = ym => 'tháng ' + +ym.slice(5);
-const kyMo = (r, ym) => r.amt > 0 && !(r.until && ym > r.until) && !S.recDone[recKey(ym, r)];
-const kyQua = (r, ym) => { const t = thangTruoc(ym); return kyMo(r, t) && ngayKy(r, t) >= r.tu ? t : ''; }; // kỳ tháng liền trước còn sót, tính từ khi có khoản này
+const kyMo = (r, ym) => r.amt > 0 && trongKy(r, ym) && !S.recDone[recKey(ym, r)];
+const congThang = (ym, n) => ymOf(new Date(+ym.slice(0, 4), +ym.slice(5) - 1 + n, 1));
+const kyCon = r => { let n = 0; if (r.tg && r.until) for (let ym = r.tu.slice(0, 7); ym <= r.until; ym = congThang(ym, 1)) if (!S.recDone[recKey(ym, r)]) n++; return n; }; // trả góp: còn mấy kỳ chưa ghi
+// các kỳ trước tháng ym còn sót. Khoản thường chỉ xét tháng liền trước, tính từ khi có khoản này; trả góp thì mọi kỳ, vì bỏ sót kỳ nào là thiếu tiền kỳ đó
+const kySot = (r, ym) => { if (!r.tg) { const t = thangTruoc(ym); return kyMo(r, t) && ngayKy(r, t) >= r.tu ? [t] : []; } const ds = []; for (let m = r.tu.slice(0, 7); m < ym; m = congThang(m, 1)) if (kyMo(r, m)) ds.push(m); return ds; };
+const kyQua = (r, ym) => kySot(r, ym).pop() || '';
 function recDueNow() { // khoản định kỳ có số tiền chưa ghi/bỏ qua: kỳ còn sót của tháng trước, rồi kỳ tháng này đã tới ngày
   const ym = TODAY.slice(0, 7), R = S.cfg.recurring;
-  return [...R.filter(r => kyQua(r, ym)).map(r => ({ r, ym: thangTruoc(ym), sot: true })), ...R.filter(r => kyMo(r, ym) && ngayKy(r, ym) <= TODAY).map(r => ({ r, ym }))];
+  return [...R.flatMap(r => kySot(r, ym).map(m => ({ r, ym: m, sot: true }))), ...R.filter(r => kyMo(r, ym) && ngayKy(r, ym) <= TODAY).map(r => ({ r, ym }))];
 }
 const kyCua = id => Object.keys(S.recDone).find(k => S.recDone[k] === id);
 const boKy = id => { const t = S.tx.find(x => x.id === id); for (const k in S.recDone) if (S.recDone[k] === id) { if (t && t.dk === 2) S.recDone[k] = 'skip'; else delete S.recDone[k]; } }; // gọi trước khi xóa khoản: kỳ vốn đã bỏ qua thì trở lại bỏ qua
@@ -311,7 +327,7 @@ function rHome() {
   const nay = day.slice().sort((a, b) => b.id - a.id); $('#vua-wrap').hidden = !nay.length;
   ve('#vua', nay.slice(0, 3).map(t => txRow(t)).join('') + (nay.length > 3 ? `<div class="row tap" data-xemngay role="button" tabindex="0"><span class="main add">Xem cả ${nay.length} khoản hôm nay</span><span class="chev">›</span></div>` : ''));
   const rows = [];
-  recDueNow().forEach(({ r, ym, sot }) => rows.push(`<div class="row"><div class="main"><span>${esc(r.t)}</span><small>${sot ? '<span class="red">Còn sót ' + thang(ym) + '</span>' : 'Ngày ' + r.day} · ${r.kind === 'in' ? '<span class="green">' + sgn(r.amt, true) + '</span>' : money(r.amt)}</small></div><button type="button" class="mini" data-recskip="${esc(recKey(ym, r))}">Bỏ qua</button><button type="button" class="mini pri" data-recgo="${esc(recKey(ym, r))}">Ghi</button></div>`));
+  recDueNow().forEach(({ r, ym, sot }) => rows.push(`<div class="row"><div class="main"><span>${esc(r.t)}</span><small>${sot ? '<span class="red">Còn sót ' + thang(ym) + '</span>' : 'Ngày ' + r.day} · ${r.kind === 'in' ? '<span class="green">' + sgn(r.amt, true) + '</span>' : money(r.amt)}${r.ho ? ' · mua hộ ' + esc(r.ho) : ''}</small></div><button type="button" class="mini" data-recskip="${esc(recKey(ym, r))}">Bỏ qua</button><button type="button" class="mini pri" data-recgo="${esc(recKey(ym, r))}">Ghi</button></div>`));
   const last = new Date(NOW.getFullYear(), NOW.getMonth() + 1, 0).getDate();
   S.cfg.recurring.filter(r => !(r.amt > 0) && Math.min(r.day, last) === NOW.getDate() && !(r.until && ymNow > r.until)).forEach(r => rows.push(`<div class="row"><span class="main"><span>${esc(r.t)}</span><small>Nhắc hằng tháng</small></span><span class="tag today">Hôm nay</span></div>`));
   const lb = S.ui.lastBackup || 0, hasData = S.tx.length + S.ev.length + S.tasks.length > 0;
@@ -355,13 +371,13 @@ function rCompare(y, m) {
   if (c.prev > 0) h += c.cats.filter(x => x.diff).slice(0, 3).map(x => row(esc(catName(x.cat)), money(x.prev) + ' → ' + money(x.now), sgn(x.diff, true), x.diff > 0 ? 'red' : 'green')).join('');
   if (c.current && c.upto >= 7 && c.upto < c.days) { // dự báo: khoản cố định tính riêng, phần còn lại tính theo mức chi mỗi ngày
     const ym = TODAY.slice(0, 7), dk = new Set(Object.values(S.recDone)), cd = S.tx.filter(t => dk.has(t.id) && !isIn(t) && t.date.startsWith(ym)); // khoản định kỳ đã ghi, kể cả kỳ còn sót của tháng trước
-    const fixed = sumOut(cd.filter(t => t.date <= TODAY)), sau = sumOut(cd) - fixed, left = S.cfg.recurring.filter(r => r.amt > 0 && r.kind !== 'in' && !(r.until && ym > r.until) && !S.recDone[recKey(ym, r)]).reduce((a, r) => a + r.amt, 0);
+    const fixed = sumOut(cd.filter(t => t.date <= TODAY)), sau = sumOut(cd) - fixed, left = S.cfg.recurring.filter(r => r.kind !== 'in' && !r.ho && kyMo(r, ym)).reduce((a, r) => a + r.amt, 0);
     const est = Math.round((c.total + (c.total - fixed) / c.upto * (c.days - c.upto) + left + sau) / 1000) * 1000;
     h += row('Dự báo cả tháng', 'Theo mức chi hiện tại' + (left ? ' + ' + money(left) + ' định kỳ chưa ghi' : ''), 'khoảng ' + money(est));
   }
   ve('#mcmp', h);
 }
-let TONG = '', NHOM = { ym: '', cat: '' }; // câu tổng kết để sao chép; nhóm chi đang mở
+let LAN_KY = 0, TONG = '', NHOM = { ym: '', cat: '' }; // câu tổng kết để sao chép; nhóm chi đang mở
 function rMonth() {
   const { y, m } = VIEW, ym = y + '-' + pad(m + 1);
   $('#mname').textContent = 'Tháng ' + (m + 1); $('#myear').textContent = 'Năm ' + y;
@@ -430,7 +446,7 @@ function rDong() {
 function mocForm() {
   openForm({ title: S.moc ? 'Nhập lại số dư' : 'Nhập số dư', info: S.bank.wait.length ? 'Còn ' + S.bank.wait.length + ' giao dịch ngân hàng chờ bạn xem. Xử lý hết rồi hãy nhập số dư.' : 'Ghi hết các khoản của hôm nay trước, rồi nhập số thật đang có.', saveLabel: 'Lưu',
     fields: [{ id: 'mat', label: 'Tiền mặt', type: 'amount', ph: 'vd 500k' }, { id: 'tk', label: 'Trong tài khoản', type: 'amount', ph: 'cộng các ngân hàng' }, { id: 'the', label: 'Nợ thẻ chưa trả', type: 'amount', ph: '0' }, { id: 'ky', label: 'Kỳ bắt đầu ngày', type: 'text', value: kyNgay() }],
-    foot: 'Đang có = tiền mặt + tài khoản − nợ thẻ. Quẹt thẻ là trừ ngay, nên lúc trả nợ thẻ không trừ nữa. Khoản trả góp hằng tháng ghi ở Khoản định kỳ.',
+    foot: 'Đang có = tiền mặt + tài khoản − nợ thẻ. Quẹt thẻ là trừ ngay, nên lúc trả nợ thẻ không trừ nữa. Phần trả góp chưa tới hạn thì đừng cộng vào nợ thẻ, app trừ dần từng tháng.',
     save: v => {
       const ky = +v.ky; if (!(Number.isInteger(ky) && ky >= 1 && ky <= 31)) { toast('Ngày bắt đầu kỳ từ 1 đến 31'); return false; }
       const trong = [...$$('#fm-body [data-f]')].filter(el => el.dataset.f !== 'ky').every(el => !el.value.trim());
@@ -457,9 +473,9 @@ function rMoney() {
   // khoản định kỳ: ngày, nội dung, số tiền, tháng này đã ghi chưa
   const last = new Date(NOW.getFullYear(), NOW.getMonth() + 1, 0).getDate();
   const recs = S.cfg.recurring.filter(r => !(r.until && ym > r.until) || kyQua(r, ym)).slice().sort((a, b) => a.day - b.day);
-  ve('#recs', recs.length ? recs.map((r, i) => { const done = S.recDone[recKey(ym, r)], due = Math.min(r.day, last) <= NOW.getDate(), qua = kyQua(r, ym), het = r.until && ym > r.until, bq = !het && r.amt > 0 && done === 'skip';
-      const st = het ? '' : !(r.amt > 0) ? 'Nhắc hằng tháng' : bq ? 'Tháng này: bỏ qua · chạm để mở lại' : done ? 'Tháng này: đã ghi' : due ? 'Tháng này: chưa ghi' : qua ? '' : 'Hằng tháng';
-      return `<div class="row${bq ? ' tap' : ''}"${bq ? ` data-recmo="${esc(recKey(ym, r))}" role="button" tabindex="0"` : ''}><span class="dayb c${i % 6}"><small>NGÀY</small><b>${r.day}</b></span><span class="main"><span>${esc(r.t)}</span><small${qua || !done && due && r.amt > 0 ? ' class="red"' : ''}>${[st, qua && (st ? 't' : 'T') + thang(qua).slice(1) + ' chưa ghi'].filter(Boolean).join(' · ')}${r.until ? ' · đến ' + (+r.until.slice(5)) + '/' + r.until.slice(0, 4) : ''}</small></span><span class="val${r.kind === 'in' ? ' green' : ''}">${r.amt > 0 ? (r.kind === 'in' ? sgn(r.amt, true) : money(r.amt)) : ''}</span></div>`; }).join('')
+  ve('#recs', recs.length ? recs.map((r, i) => { const done = S.recDone[recKey(ym, r)], sau = ym < r.tu.slice(0, 7), due = !sau && Math.min(r.day, last) <= NOW.getDate(), qua = kyQua(r, ym), con = kyCon(r), het = r.until && ym > r.until, bq = !het && r.amt > 0 && done === 'skip';
+      const st = het ? '' : !(r.amt > 0) ? 'Nhắc hằng tháng' : sau ? 'Từ ' + dm(r.tu) : bq ? 'Tháng này: bỏ qua · chạm để mở lại' : done ? 'Tháng này: đã ghi' : due ? 'Tháng này: chưa ghi' : qua ? '' : 'Hằng tháng';
+      return `<div class="row${bq ? ' tap' : ''}"${bq ? ` data-recmo="${esc(recKey(ym, r))}" role="button" tabindex="0"` : ''}><span class="dayb c${i % 6}"><small>NGÀY</small><b>${r.day}</b></span><span class="main"><span>${esc(r.t)}</span><small${qua || !done && due && r.amt > 0 ? ' class="red"' : ''}>${[st, qua && (n => n > 1 ? n + ' kỳ trước chưa ghi' : (st ? 't' : 'T') + thang(qua).slice(1) + ' chưa ghi')(kySot(r, ym).length)].filter(Boolean).join(' · ')}${r.until && !r.tg ? ' · đến ' + (+r.until.slice(5)) + '/' + r.until.slice(0, 4) : ''}</small>${r.tg ? `<small>${[con && 'Còn ' + con + ' kỳ đến ' + (+r.until.slice(5)) + '/' + r.until.slice(0, 4), r.ho && 'mua hộ ' + esc(r.ho)].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="val${r.kind === 'in' ? ' green' : ''}">${r.amt > 0 ? (r.kind === 'in' ? sgn(r.amt, true) : money(r.amt)) : ''}</span></div>`; }).join('')
     : '<p class="empty">Chưa có khoản định kỳ. Bấm Sửa để thêm tiền nhà, internet, lương…</p>');
 
   const open = S.debts.filter(d => !d.done), doneN = S.debts.length - open.length;
@@ -526,7 +542,7 @@ function setKind(k) {
   previewTx();
 }
 const oBang = () => $$('#sheet input, #sheet select'), ghiGoc = () => { MAT = false; oBang().forEach(el => { el._goc = el.value; }); };
-const daMat = () => { if (MAT) toast(MAT_CHU, 6000); return MAT; }, kyXong = () => { const x = PENDING && S.recDone[PENDING.key]; if (x) toast('Kỳ này vừa được ' + (x === 'skip' ? 'bỏ qua' : 'ghi') + ' ở cửa sổ khác. Chưa ghi thêm, bấm Hủy để đóng.', 6000); return x; };
+const daMat = () => { if (EDIT && !timMa(EDIT_EV ? 'ev' : 'tx', EDIT.id)) MAT = true; if (MAT) toast(MAT_CHU, 6000); return MAT; }, kyXong = () => { const x = PENDING && S.recDone[PENDING.key]; if (x) toast('Kỳ này vừa được ' + (x === 'skip' ? 'bỏ qua' : 'ghi') + ' ở cửa sổ khác. Chưa ghi thêm, bấm Hủy để đóng.', 6000); return x; };
 function lamMoiBang() { // cửa sổ khác vừa lưu: sửa tiếp trên bản mới nhất, ô nào bạn đã sửa thì giữ
   if (!$('#sheet').open || !EDIT) return; const o = timMa(EDIT_EV ? 'ev' : 'tx', EDIT.id);
   MAT = !o; if (!o) return; if (giong(o, EDIT)) { EDIT = o; return; }
@@ -579,7 +595,7 @@ async function saveSheet() {
     if (EDIT.kind === t.kind && EDIT.cat !== t.cat && C.fold(EDIT.note).length >= 4) { const f = C.fold(EDIT.note); S.cfg.rules = S.cfg.rules.filter(r => C.fold(r.k) !== f); S.cfg.rules.unshift({ k: EDIT.note, cat: t.cat }); }
   }
   if (EDIT) S.tx = S.tx.map(x => x.id === t.id ? t : x); else S.tx.push(t);
-  if (!EDIT && KIND === 'out') S.ui.card = t.card;
+  if (!EDIT && !PENDING && KIND === 'out') S.ui.card = t.card;
   let dk = '';
   if (PENDING && PENDING.type === 'rec') S.recDone[PENDING.key] = t.id;
   else {
@@ -644,10 +660,11 @@ const phanDu = (d, amt, date, card, note, id) => { const k = d.dir === 'owe_me' 
 function saveBuyFor(p, bf) {
   const who = bf.who || 'Chưa ghi tên', date = $('#dt').value || TODAY, card = $('#card').value, note = $('#note').value.trim();
   if (p.cur !== 'VND' && (!S.rates[p.cur] || S.rates[p.cur].rate !== p.rate)) S.rates[p.cur] = { rate: p.rate, date: TODAY };
-  const old = EDIT, ky = old && kyCua(old.id), undo = addOwe(who, p.vnd, date, note + ' · ' + card, '', !!(old && S.moc && S.moc.co.includes(old.id))); // khoản đã nằm trong số dư thì đổi thành nợ không trừ lần nữa
+  const old = EDIT, ky = old && kyCua(old.id), kyDk = !old && PENDING && PENDING.type === 'rec' && PENDING.key, undo = addOwe(who, p.vnd, date, note + ' · ' + card, '', !!(old && S.moc && S.moc.co.includes(old.id))); // khoản đã nằm trong số dư thì đổi thành nợ không trừ lần nữa
   if (old) { boKy(old.id); S.tx = S.tx.filter(x => x.id !== old.id); }
+  if (kyDk) S.recDone[kyDk] = 'ho';
   S.ui.card = card; persist(); $('#sheet').close(); render();
-  toast(who + ' nợ bạn ' + money(p.vnd) + ' · không tính chi tiêu', 6000, 'Hoàn tác', () => { undo(); if (old && !S.tx.some(x => x.id === old.id)) { S.tx.push(old); if (ky) S.recDone[ky] = old.id; } persist(); render(); toast('Đã hoàn tác'); });
+  toast(who + ' nợ bạn ' + money(p.vnd) + ' · không tính chi tiêu', 6000, 'Hoàn tác', () => { undo(); if (old && !S.tx.some(x => x.id === old.id)) { S.tx.push(old); if (ky) S.recDone[ky] = old.id; } if (kyDk && S.recDone[kyDk] === 'ho') delete S.recDone[kyDk]; persist(); render(); toast('Đã hoàn tác'); });
 }
 
 /* ---------- giao dịch ngân hàng: nhận từ Phím tắt (#bank=…) hoặc dán tay, duyệt rồi mới ghi ---------- */
@@ -669,10 +686,17 @@ function bankIn(text, tu) { // đọc, bỏ trùng, xếp vào danh sách chờ;
     it.id = it.gm ? 'g-' + it.gm : uid() + '-' + Math.random().toString(36).slice(2, 7); // thư: mã cố định, hai cửa sổ cùng nhận một thư thì vẫn là một khoản
     const rule = ruleFor(it.note), ym = it.date.slice(0, 7), tail = it.bank + it.tail;
     const w = ' ' + C.fold(it.note) + ' ', co = d => C.fold(d.who).length > 1 && w.includes(' ' + C.fold(d.who) + ' '), nguoi = it.type === 'in' && S.debts.some(d => !d.done && co(d)); // tên người đang nợ: là trả nợ, không phải khoản định kỳ
-    const recs = it.type !== 'out' && it.type !== 'in' || it.refund || nguoi ? [] : S.cfg.recurring.filter(x => x.amt === it.amt && (x.kind || 'out') === it.type && !(it.type === 'in' && khacLuong(it.note) && !khacLuong(x.t)) && !S.recDone[recKey(ym, x)] && Math.abs(x.day - +it.date.slice(8)) <= 3 && !r.items.some(o => o.rec === x.id)), rec = recs.length === 1 && recs[0]; // hai khoản cùng khớp thì không đoán
+    const recs = it.type !== 'out' && it.type !== 'in' || it.refund || nguoi ? [] : S.cfg.recurring.filter(x => (x.tg ? laGop(it.note) && Math.abs(x.amt - it.amt) <= GOP_LE : x.amt === it.amt) && !x.ho && trongKy(x, ym) && (x.kind || 'out') === it.type && !(it.type === 'in' && khacLuong(it.note) && !khacLuong(x.t)) && !S.recDone[recKey(ym, x)] && Math.abs(x.day - +it.date.slice(8)) <= 3 && !r.items.some(o => o.rec === x.id)), rec = recs.length === 1 && recs[0]; // hai khoản cùng khớp thì không đoán
     // lương đã ghi tay với số hơi khác: để bạn xem, không ghi thêm lần nữa
     if (it.type === 'in' && !it.link && laLuong(it.note) && S.tx.some(t => isIn(t) && t.cat === 'luong' && !t.bk && Math.abs(t.vnd - it.amt) <= it.amt * .2 && Math.abs(C.daysBetween(fromKey(t.date), fromKey(it.date))) <= 5)) it.maybe = true;
     if (rec) it.rec = rec.id;
+    const kyGop = it.type === 'out' && !it.refund && !it.link && !it.rec && S.cfg.recurring.find(x => x.tg && Math.abs(x.amt - it.amt) <= GOP_LE && trongKy(x, ym) && Math.abs(x.day - +it.date.slice(8)) <= 3); // đúng số tiền, gần ngày mà không chắc: hỏi, để không tính một kỳ hai lần
+    // hoàn tiền của món trả góp: khoản mua chưa từng tính là chi, nên tiền hoàn không phải thu nhập
+    const gopHoan = it.type === 'in' && it.refund && !it.xem && S.cfg.recurring.find(x => x.mua && (Math.abs(x.mua.amt - it.amt) <= GOP_LE || it.amt > x.amt && C.fold(x.mua.t).split(/[^a-z0-9]+/).some(c => c.length > 3 && w.includes(' ' + c + ' '))));
+    const daGhi = gopHoan ? Object.keys(S.recDone).filter(k => k.endsWith('|' + gopHoan.id) && S.recDone[k] !== 'skip').length : 0;
+    if (gopHoan) it.xem = Math.abs(gopHoan.mua.amt - it.amt) <= GOP_LE ? 'Có thể là hoàn đủ tiền của “' + gopHoan.t + '”. Đúng thì chọn Không tính, rồi xóa khoản đó ở Khoản định kỳ (nút Sửa)' + (!daGhi ? '' : gopHoan.ho ? ' và bớt ' + money(daGhi * gopHoan.amt) + ' của ' + gopHoan.ho + ' ở Ai nợ ai, phần đã trả mình thì trả lại' : ' và xóa ' + daGhi + ' kỳ đã ghi')
+      : 'Có thể là hoàn một phần của “' + gopHoan.t + '”. Vẫn góp tiếp thì bấm Xong để ghi tiền hoàn' + (gopHoan.ho ? ', và nhớ trả lại ' + gopHoan.ho : '');
+    if (kyGop && !it.xem) it.xem = 'Bằng một kỳ “' + kyGop.t + '”' + (kyGop.ho ? ' mua hộ ' + kyGop.ho : '') + '. Đúng là nó thì chọn Không tính, vì app đã nhắc ghi riêng';
     it.cat = it.type === 'transfer' ? 'move' : rule || (rec ? rec.cat || nhomDK(rec.t, it.type === 'in') : it.type === 'in' ? (it.refund ? 'hoan' : laLuong(it.note) ? 'luong' : 'ck') : C.catOf(it.note) || Bank.nhom(it.note) || (it.p2p ? 'cn' : 'khac'));
     if (it.tail && S.ui.tails && S.cfg.cards.some(c => c.n === S.ui.tails[tail])) it.card = S.ui.tails[tail];
     const d = it.type === 'transfer' || it.rec ? null : noMo(it).find(co) || it.type === 'in' && S.debts.find(co); if (d) it.debt = d.who;
@@ -703,7 +727,7 @@ const khopTay = it => it.link && S.tx.find(t => t.id === it.link && !t.bk);
 function rBank(msg) {
   const w = S.bank.wait.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)), by = { ok: [], look: [], link: [], move: [] }; w.forEach(it => by[bankGroup(it)].push(it));
   if (msg !== undefined) { $('#bk-msg').textContent = msg; $('#bk-msg').hidden = !msg; }
-  const why = it => it.no ? 'Khoản nợ này đã xong hoặc đã xóa, chọn lại nhóm' : it.xem ? it.xem : it.type === 'unsure' ? it.why || 'Không rõ tiền vào hay ra' : it.hoi && khopTay(it) ? 'Trùng số tiền với “' + (khopTay(it).note || catName(khopTay(it).cat)) + '” bạn ghi ngày ' + dm(khopTay(it).date) + '. Chạm để chọn: cùng một khoản hay hai khoản' : it.maybe ? 'Có thể trùng với giao dịch khác' : it.cur !== 'VND' ? 'Ngoại tệ: nhập số tiền đồng' : it.lon && !it.debt ? 'Khoản lớn: xem lại trước khi ghi. Mua hộ ai thì chọn Không tính, rồi ghi ở Ai nợ ai' : it.debt ? (d => d ? it.debt + ' có trong Ai nợ ai: là trả nợ thì chọn “' + tenNo(d) + '”' : it.debt + ' đã xong nợ trong Ai nợ ai: ghi rồi thì chọn Không tính')(noMo(it).find(d => nameEq(d.who, it.debt))) : '';
+  const why = it => it.no ? 'Khoản nợ này đã xong hoặc đã xóa, chọn lại nhóm' : it.xem ? it.xem : it.type === 'unsure' ? it.why || 'Không rõ tiền vào hay ra' : it.hoi && khopTay(it) ? 'Trùng số tiền với “' + (khopTay(it).note || catName(khopTay(it).cat)) + '” bạn ghi ngày ' + dm(khopTay(it).date) + '. Chạm để chọn: cùng một khoản hay hai khoản' : it.maybe ? 'Có thể trùng với giao dịch khác' : it.cur !== 'VND' ? 'Ngoại tệ: nhập số tiền đồng' : it.lon && !it.debt ? 'Khoản lớn: trả góp hay mua hộ thì chạm để chọn' : it.debt ? (d => d ? it.debt + ' có trong Ai nợ ai: là trả nợ thì chọn “' + tenNo(d) + '”' : it.debt + ' đã xong nợ trong Ai nợ ai: ghi rồi thì chọn Không tính')(noMo(it).find(d => nameEq(d.who, it.debt))) : '';
   const row = (it, g) => `<div class="row tap" data-bk="${it.id}" role="button" tabindex="0"><div class="main"><span>${esc(it.note || it.why || it.bank || 'Giao dịch')}</span><small>${[dm(it.date) + (it.time ? ' ' + it.time : ''), g === 'link' ? '' : g === 'move' ? it.why : noCua(it) ? tenNo(noCua(it)) : catName(it.cat), it.card || it.bank].filter(Boolean).map(esc).join(' · ')}</small>${g === 'look' ? `<small class="red">${esc(why(it))}</small>` : ''}</div><span class="val ${it.type === 'in' ? 'green' : ''}">${it.cat === 'move' || it.type === 'unsure' ? money(it.amt, it.cur) : sgnCur(it)}</span></div>`;
   const sec = (g, t, foot) => by[g].length ? `<div class="sec"><div class="st">${t} (${by[g].length})</div><div class="card">${by[g].map(it => row(it, g)).join('')}</div>${foot ? `<p class="foot">${foot}</p>` : ''}</div>` : '';
   $('#bk-auto').setAttribute('aria-checked', autoBank()); $('#bk-auto-v').textContent = autoBank() ? 'Bật' : 'Tắt';
@@ -718,7 +742,7 @@ const bankSeen = it => { S.bank.seen.push({ type: it.type, amt: it.amt, cur: it.
 const autoBank = () => S.cfg.autoBank !== false; // mặc định bật: khoản rõ ràng nhận từ Phím tắt được ghi ngay
 const goTien = ds => ds.reduce((a, x) => a + x.t.vnd, 0), cauGo = ds => ds.length ? 'bỏ ' + money(goTien(ds)) + ' tiền vào vì là tiền bạn tự chuyển' : '';
 function bankSave(auto, go = []) { // auto: chỉ ghi các khoản có dấu tu; khoản đang chờ bạn xem, vừa hoàn tác, thiếu ngày thì để yên. go: tiền vào vừa được gỡ, để Hoàn tác trả lại
-  const cho = S.bank.wait.slice(), cat = [], lui = []; let n = 0, k = 0, sum = 0, dk = ''; const no = [];
+  const cho = S.bank.wait.slice(), dauCu = new Set(S.bank.seen.map(k => k.bk)), cat = [], lui = []; let n = 0, k = 0, sum = 0, dk = ''; const no = [];
   for (const it of S.bank.wait.slice()) {
     const g = bankGroup(it); if (g === 'look' || auto === true && (it.noDate || !it.tu)) continue;
     if (g === 'link') { const t = S.tx.find(t => t.id === it.link); t.bk = it.id; k++; const g = ganKy(t); dk += g; lui.unshift(() => { const x = S.tx.find(x => x.id === t.id); if (!x) return; if (x.bk === it.id) delete x.bk; if (g) { boKy(x.id); delete x.dk; } }); }
@@ -739,7 +763,7 @@ function bankSave(auto, go = []) { // auto: chỉ ghi các khoản có dấu tu;
   const left = auto === true ? S.bank.wait.length : 0; if (go.length) dk += ' · ' + cauGo(go); if (auto === true && !n && !k && !left && !no.length && !dk) return;
   toast(no.length ? [...no, n ? 'ghi ' + n + ' khoản' + (sum ? ', chi ' + money(sum) : '') : '', k ? 'khớp ' + k : '', left ? left + ' chờ bạn xem' : ''].filter(Boolean).join(' · ') + dk : (n ? 'Đã ghi ' + n + ' khoản' + (sum ? ', chi ' + money(sum) : '') + (k ? ' · khớp ' + k : '') + (left ? ' · ' + left + ' chờ bạn xem' : '') : left ? left + ' giao dịch chờ bạn xem' : 'Đã xong' + (k ? ' · khớp ' + k + ' khoản ghi tay' : '')) + dk, auto === true ? 9000 : 6000, 'Hoàn tác', () => {
     lui.forEach(f => f()); S.bank.seen = tru(S.bank.seen, cat); // trả các giao dịch về chỗ chờ cũ, giữ nguyên những gì cửa sổ khác vừa ghi
-    const con = S.bank.wait; S.bank.wait = [...cho, ...con.filter(x => !cho.some(o => o.id === x.id))]; persist(); render(); toast('Đã hoàn tác'); });
+    const con = S.bank.wait; S.bank.wait = [...cho.filter(x => dauCu.has(x.id) || !S.bank.seen.some(k => k.bk === x.id)), ...con.filter(x => !cho.some(o => o.id === x.id))]; persist(); render(); rBank(''); toast('Đã hoàn tác'); });
 }
 const bankCard = it => ((it.p2p || it.ck || it.bank && !S.cfg.cards.some(c => Bank.plain(c.n).includes(Bank.plain(it.bank)))) && S.cfg.cards.find(c => /chuyển khoản|tài khoản/i.test(c.n)) || S.cfg.cards.find(c => c.n === curCard())).n;
 const bankEdit = o => maForm('wait', o.id, it => {
@@ -750,15 +774,44 @@ const bankEdit = o => maForm('wait', o.id, it => {
     save: v => {
       if (!(v.amt > 0)) { toast('Nhập số tiền'); return false; }
       const no = v.cat.startsWith('no:') && S.debts.find(d => 'no:' + d.id === v.cat); if (no) v.cat = no.dir === 'owe_me' ? 'ck' : 'cn';
-      if (!no && !it.no && v.cat !== it.cat && C.fold(it.note).length >= 4 && it.type !== 'unsure' && !it.debt) { const f = C.fold(it.note); S.cfg.rules = S.cfg.rules.filter(r => C.fold(r.k) !== f); S.cfg.rules.unshift({ k: it.note, cat: v.cat }); S.bank.wait.forEach(o => { if (o !== it && C.fold(o.note) === f) o.cat = v.cat; }); }
+      const hoiRieng = v.cat === 'move' && (it.lon || it.xem || it.maybe || it.hoi || !it.p2p && !it.ck); // “Không tính” cho riêng khoản này: nhớ theo tên nơi bán thì mọi lần mua sau ở đó sẽ lặng lẽ không được ghi
+      if (!no && !it.no && !hoiRieng && v.cat !== it.cat && C.fold(it.note).length >= 4 && it.type !== 'unsure' && !it.debt) { const f = C.fold(it.note); S.cfg.rules = S.cfg.rules.filter(r => C.fold(r.k) !== f); S.cfg.rules.unshift({ k: it.note, cat: v.cat }); S.bank.wait.forEach(o => { if (o !== it && C.fold(o.note) === f) o.cat = v.cat; }); }
       if (v.card !== it.card && it.tail) (S.ui.tails = S.ui.tails || {})[it.bank + it.tail] = v.card;
       if (fx && v.cat !== 'move') v.note = (v.note + ' · ' + money(it.amt, it.cur)).slice(0, 80);
       bankSeen(it); // giữ dấu của bản gốc để gửi lại không bị trùng sau khi sửa
       Object.assign(it, { cat: v.cat, type: v.cat === 'move' ? 'transfer' : isInCat(v.cat) ? 'in' : 'out', amt: v.amt, cur: 'VND', date: v.date || it.date, card: v.card, note: v.note }); for (const k of ['maybe', 'lon', 'debt', 'no', 'xem', 'hoi', 'du']) delete it[k]; if (no) { it.no = no.id; delete it.link; } if (no || v.cat === 'move') delete it.rec;
       setTimeout(rBank, 0); return true;
     },
-    extras: [...(it.du && S.moc ? [{ label: 'Đã nằm trong số dư rồi, đừng trừ lại', fn: () => { it.co = S.moc.l; delete it.du; delete it.xem; setTimeout(rBank, 0); return true; } }] : []), ...(link ? [{ label: hoi ? 'Hai khoản khác nhau, ghi riêng' : 'Không phải khoản đó, ghi riêng', fn: () => { delete it.link; delete it.hoi; setTimeout(rBank, 0); return true; } }] : []), { label: 'Bỏ giao dịch này', cls: 'danger', fn: () => { bankSeen(it); S.bank.wait = S.bank.wait.filter(x => x !== it); setTimeout(rBank, 0); return true; } }] };
+    extras: [...(it.du && S.moc ? [{ label: 'Đã nằm trong số dư rồi, đừng trừ lại', fn: () => { it.co = S.moc.l; delete it.du; delete it.xem; setTimeout(rBank, 0); return true; } }] : []), ...(link ? [{ label: hoi ? 'Hai khoản khác nhau, ghi riêng' : 'Không phải khoản đó, ghi riêng', fn: () => { delete it.link; delete it.hoi; setTimeout(rBank, 0); return true; } }] : []), ...(it.type === 'out' && !fx && !link && !it.rec && !it.no ? [{ label: GOP_NUT, fn: () => { const v = formVals(); if (!(v.amt > 0)) { toast('Nhập số tiền'); return 'keep'; } gopForm(it, v); return 'keep'; } }] : []), { label: 'Bỏ giao dịch này', cls: 'danger', fn: () => { bankSeen(it); S.bank.wait = S.bank.wait.filter(x => x !== it); setTimeout(rBank, 0); return true; } }] };
 });
+// Trả góp: không tính cả khoản vào chi tiêu lúc mua mà thành khoản định kỳ, mỗi tháng một kỳ, tự hết. ho: mua hộ, mỗi kỳ ghi vào Ai nợ ai.
+const GOP_NUT = 'Trả góp hoặc mua hộ', GOP = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 15, 18, 20, 24, 30, 36, 48, 60];
+const kyDau = (ngay, day, lech) => { const ym = ngay.slice(0, 7); return congThang(ym, (ngayKy({ day }, ym) >= ngay ? 0 : 1) + lech); };
+const gopForm = (it, v) => maForm('wait', it.id, it => ({ title: 'Trả góp, mua hộ', info: (v.note || it.bank) + ' · ' + money(v.amt) + ' · mua ngày ' + dm(v.date || it.date), saveLabel: 'Lưu', focus: false,
+  fields: [{ id: 'n', label: 'Trả trong', type: 'select', value: '', options: [['', 'Chọn số tháng'], ...GOP.map(n => [String(n), n + ' tháng × ' + money(Math.round(v.amt / n))]), ['1', 'Trả một lần (mua hộ)']] },
+    { id: 'ho', label: 'Mua hộ ai', type: 'text', ph: 'để trống: của mình', max: 40 }, { id: 't', label: 'Tên khoản', type: 'text', value: ('Trả góp ' + (v.note || it.bank)).slice(0, 60), max: 60 },
+    { id: 'moi', label: 'Mỗi tháng (đ)', type: 'amount', ph: 'để trống: chia đều' }, { id: 'day', label: 'Ngày trả hằng tháng', type: 'text', value: String((S.cfg.recurring.filter(r => r.tg).pop() || {}).day || (kyNgay() > 1 ? kyNgay() : +(v.date || it.date).slice(8))) },
+    { id: 'dau', label: 'Kỳ đầu', type: 'select', value: '0', options: [['0', 'Kỳ gần nhất'], ['1', 'Muộn 1 tháng'], ['2', 'Muộn 2 tháng']] }],
+  foot: 'App không tính cả khoản vào chi tiêu, mà mỗi tháng nhắc ghi một kỳ, đủ số tháng thì tự hết. Mua hộ thì từng kỳ ghi vào Ai nợ ai. Kỳ nào đã trả xong rồi thì bấm Bỏ qua khi app nhắc.',
+  save: g => {
+    const n = +g.n, day = +g.day, date = v.date || it.date, sai = (o, chu) => { const el = $(`#fm-body [data-f=${o}]`); el.focus(); toast(chu, 5000); return false; };
+    if (!n) return sai('n', 'Chọn số tháng góp'); if (n === 1 && !g.ho) return sai('ho', 'Trả một lần thì nhập tên người nhờ mua');
+    if (!(Number.isInteger(day) && day >= 1 && day <= 31)) return sai('day', 'Ngày trả từ 1 đến 31');
+    const go = $('#fm-body [data-f=moi]').value.trim(), moi = go && n > 1 ? g.moi : Math.round(v.amt / n);
+    if (!(moi > 0)) return sai('moi', 'Chưa đọc được số tiền mỗi tháng'); if (moi * n < v.amt * .5 || moi * n > v.amt * 2) return sai('moi', n + ' tháng × ' + money(moi) + ' = ' + money(moi * n) + ', lệch xa giá mua ' + money(v.amt) + '. Kiểm tra lại số mỗi tháng');
+    const cho = Object.assign({}, it); delete cho.tu; let lui, cau, id;
+    if (n === 1) { lui = addOwe(g.ho, v.amt, date, v.note || it.bank, '', cuHon(it)); cau = capS(g.ho) + ' nợ bạn ' + money(v.amt) + ' · không tính chi tiêu'; }
+    else {
+      const dau = kyDau(date, day, +g.dau), cat = OUT_CATS.some(c => c[0] === v.cat) ? v.cat : 'khac';
+      id = 'tg' + uid(); S.cfg.recurring.push({ day, t: (g.t || 'Trả góp').replace(/[|\n]/g, ' ').trim().slice(0, 60) || 'Trả góp', until: congThang(dau, n - 1), amt: moi, kind: 'out', cat, id, tu: ngayKy({ day }, dau), tg: 1, mua: { amt: v.amt, t: it.note || '' }, card: v.card, ...(g.ho ? { ho: g.ho } : {}) });
+      lui = () => { S.cfg.recurring = S.cfg.recurring.filter(r => r.id !== id); };
+      cau = 'Đã ghi trả góp ' + money(moi) + ' × ' + n + ' tháng, từ ' + dm(ngayKy({ day }, dau)) + ' đến ' + +congThang(dau, n - 1).slice(5) + '/' + congThang(dau, n - 1).slice(0, 4) + (g.ho ? ' · mỗi kỳ ' + g.ho + ' nợ bạn' : '');
+    }
+    bankSeen(it); const dau1 = S.bank.seen[S.bank.seen.length - 1]; S.bank.wait = S.bank.wait.filter(x => x.id !== it.id);
+    if (!S.bank.wait.length) $('#bank').close();
+    toast(cau, 9000, 'Hoàn tác', () => { if (id && Object.keys(S.recDone).some(k => k.endsWith('|' + id))) return toast('Đã có kỳ được ghi hoặc bỏ qua, không hoàn tác được nữa. Muốn bỏ thì xóa ở Khoản định kỳ', 6000); lui(); S.bank.seen = tru(S.bank.seen, [dau1]); if (!S.bank.wait.some(x => x.id === cho.id)) S.bank.wait.push(cho); persist(); render(); rBank(); toast('Đã hoàn tác'); });
+    setTimeout(rBank, 0); return true;
+  } }));
 function checkBank() {
   if (!location.hash.startsWith('#bank=')) return;
   let t = location.hash.slice(6); try { t = decodeURIComponent(t); } catch (e) {} // giữ nguyên dấu + vì đó là tiền vào
@@ -1150,7 +1203,7 @@ function readSettings() {
   if (new Set(cards.map(c => c.n)).size !== cards.length) return toi($('#s-cards [data-c=n]'), 'Hai thẻ đang trùng tên');
   const ren = new Map(S.cfg.cards.map((old, i) => [old.n, cards[i] ? cards[i].n : old.n])); // đổi tên một lượt, để đổi chéo A↔B không gộp hai thẻ
   S.tx.forEach(t => { if (ren.has(t.card)) t.card = ren.get(t.card); }); if (ren.has(S.ui.card)) S.ui.card = ren.get(S.ui.card);
-  for (const k in S.ui.tails) if (ren.has(S.ui.tails[k])) S.ui.tails[k] = ren.get(S.ui.tails[k]); S.bank.wait.forEach(it => { if (ren.has(it.card)) it.card = ren.get(it.card); }); // số thẻ ngân hàng đã nhớ và giao dịch đang chờ cũng theo tên mới
+  for (const k in S.ui.tails) if (ren.has(S.ui.tails[k])) S.ui.tails[k] = ren.get(S.ui.tails[k]); S.bank.wait.forEach(it => { if (ren.has(it.card)) it.card = ren.get(it.card); }); S.cfg.recurring.forEach(r => { if (ren.has(r.card)) r.card = ren.get(r.card); }); // số thẻ ngân hàng đã nhớ và giao dịch đang chờ cũng theo tên mới
   const dt = habs.map(h => [S.cfg.habits.find(o => o.id === h.id), h]).filter(([o, h]) => o && o.t !== h.t).map(([o, h]) => ' · “' + o.t + '” đổi thành “' + h.t + '”, giữ số ngày cũ');
   Object.assign(S.cfg, { presets, recurring: giveIds(rec, S.cfg.recurring), annual: ann, habits: habs, budgets, cards, rules });
   const them = S.cfg.recurring.filter(r => !r.tu); them.forEach(r => { r.tu = TODAY; });
@@ -1163,8 +1216,10 @@ function b64enc(str) { const b = new TextEncoder().encode(str); let s = ''; for 
 function b64dec(t) { t = t.trim().replace(/-/g, '+').replace(/_/g, '/'); const s = atob(t + '==='.slice((t.length + 3) % 4)); return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); }
 async function loadConfig(o) {
   if (!(await ask('Nạp cấu hình cá nhân (thẻ, ngân sách, khoản định kỳ, thói quen…)? Dữ liệu đã ghi vẫn giữ nguyên.'))) return false;
-  const cfg = Object.assign({}, o.cfg); if (Array.isArray(cfg.recurring)) cfg.recurring = giveIds(cfg.recurring.map(r => { r = Object.assign({}, r); delete r.id; delete r.tu; return r; }), S.cfg.recurring);
-  S = normalize(Object.assign({}, S, { cfg }));
+  const cfg = Object.assign({}, o.cfg); if (Array.isArray(cfg.recurring)) cfg.recurring = giveIds(cfg.recurring.map(r => { r = Object.assign({}, r); delete r.id; if (!r.tg) delete r.tu; return r; }), S.cfg.recurring);
+  else if (!Array.isArray(cfg.reminders)) cfg.recurring = S.cfg.recurring; // cấu hình không nói tới khoản định kỳ
+  const gop = S.cfg.recurring.filter(r => r.tg); // trả góp là tiền đang nợ thật, không phải cấu hình
+  S = normalize(Object.assign({}, S, { cfg })); S.cfg.recurring.push(...gop.filter(r => !S.cfg.recurring.some(x => x.id === r.id)));
   persist(); fillSelects(); render(); rSettings(); toast('Đã nạp cấu hình'); return true;
 }
 async function checkSetup() {
@@ -1249,9 +1304,15 @@ document.addEventListener('click', async e => {
     return;
   }
   if (ds.recgo || ds.recskip) {
+    if (Date.now() - LAN_KY < 400) return; LAN_KY = Date.now(); // chạm đúp: dòng dưới vừa trượt lên đúng chỗ ngón tay
     const k = ds.recgo || ds.recskip, ym = k.slice(0, 7), r = S.cfg.recurring.find(x => recKey(ym, x) === k); if (!r) return;
     if (ds.recskip) { S.recDone[k] = 'skip'; persist(); render(); toast('Đã bỏ qua ' + (ym === TODAY.slice(0, 7) ? 'tháng này' : thang(ym)), 5000, 'Hoàn tác', () => { if (S.recDone[k] === 'skip') delete S.recDone[k]; persist(); render(); }); return; }
-    PENDING = { type: 'rec', key: k, amt: r.amt }; return openSheet(null, ngayKy(r, ym), { kind: r.kind || 'out', amt: r.amt, cat: r.cat || nhomDK(r.t, r.kind === 'in'), note: r.t });
+    if (r.ho) {
+      if (S.recDone[k]) return; const lui = addOwe(r.ho, r.amt, ngayKy(r, ym), r.t); S.recDone[k] = 'ho'; persist(); render();
+      return toast(capS(r.ho) + ' nợ bạn thêm ' + money(r.amt) + ' · không tính chi tiêu', 6000, 'Hoàn tác', () => { lui(); if (S.recDone[k] === 'ho') delete S.recDone[k]; persist(); render(); toast('Đã hoàn tác'); });
+    }
+    PENDING = { type: 'rec', key: k, amt: r.amt }; openSheet(null, ngayKy(r, ym), { kind: r.kind || 'out', amt: r.amt, cat: r.cat || nhomDK(r.t, r.kind === 'in'), note: r.t });
+    if (r.card && S.cfg.cards.some(c => c.n === r.card)) { $('#card').value = r.card; ghiGoc(); } return;
   }
   if (ds.recmo) {
     const k = ds.recmo, r = S.cfg.recurring.find(x => recKey(k.slice(0, 7), x) === k); if (!r || S.recDone[k] !== 'skip') return;
@@ -1340,6 +1401,7 @@ $('#b-file').addEventListener('change', async e => { const f = e.target.files[0]
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role=button],[role=switch]')) { e.preventDefault(); e.target.click(); } });
 for (const d of ['#sheet', '#form', '#bank']) $(d).addEventListener('click', e => { if (e.target === $(d)) $(d).close(); });
 $('#bank').addEventListener('close', boChep);
+$$('dialog').forEach(d => new MutationObserver(() => { if (d.open ? d.id === 'bank' : d.contains($('#toast'))) datToast(); }).observe(d, { attributes: true, attributeFilter: ['open'] })); // mở biểu mẫu thì thông báo cũ ở yên phía sau, để không hoàn tác đúng khoản đang sửa
 $('#sheet').addEventListener('close', () => { PENDING = null; EDIT = null; MAT = false; $('#kindseg').hidden = false; });
 $('#form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('#fm-save').click(); } });
 $('#qtext').addEventListener('input', quick);
@@ -1373,7 +1435,7 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !reloaded && !$('#sheet').open && !$('#form').open && !$('#bank').open && !chuaLuu()) { reloaded = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { document.addEventListener('visibilitychange', () => { if (!document.hidden && navigator.onLine) reg.update().catch(() => {}); }); }).catch(() => {});
 }
-$('#ver').textContent = 'Phiên bản 5.12.0 · chạy offline · dữ liệu chỉ lưu trên máy này';
+$('#ver').textContent = 'Phiên bản 5.13.0 · chạy offline · dữ liệu chỉ lưu trên máy này';
 
 fillSelects(); rBadge(); warn();
 if (MOC && !SAVE_ERR) persist(); // giữ mốc bắt đầu theo dõi khoản định kỳ của dữ liệu từ bản cũ
