@@ -243,7 +243,7 @@ function openForm(f) {
   veQuanh(f);
   $('#fm-body').innerHTML = f.fields.map(x => `<label class="field"><span>${esc(x.label)}</span>${x.type === 'select'
     ? `<select data-f="${x.id}">${luaChon(x)}</select>`
-    : `<input data-f="${x.id}" type="${x.type === 'date' || x.type === 'month' ? x.type : 'text'}"${x.type === 'amount' ? ' inputmode="decimal"' : ''} value="${esc(x.value ?? '')}" placeholder="${esc(x.ph || '')}" maxlength="${x.max || 100}">`}</label>`).join('');
+    : `<input data-f="${x.id}" type="${x.type === 'date' || x.type === 'month' ? x.type : 'text'}"${x.type === 'amount' ? ' inputmode="decimal" data-tien' : ''} value="${esc(x.value ?? '')}" placeholder="${esc(x.ph || '')}" maxlength="${x.max || 100}">`}</label>`).join('');
   $$('#fm-body [data-f]').forEach(el => { el._goc = el.value; });
   if (!$('#form').open) $('#form').showModal();
   const first = $('#fm-body [data-f]'); if (first && f.focus !== false) setTimeout(() => first.focus(), 50);
@@ -384,7 +384,7 @@ function rMonth() {
   const { y, m } = VIEW, ym = y + '-' + pad(m + 1);
   $('#mname').textContent = 'Tháng ' + (m + 1); $('#myear').textContent = 'Năm ' + y;
   const mon = S.tx.filter(t => t.date.startsWith(ym)), out = sumOut(mon), inn = sumIn(mon), net = inn - out;
-  ve('#msum', `<div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${out ? sgn(-out) : money(0)}</b></div><div>${net < 0 ? 'Chi vượt tiền vào' : 'Còn lại'}<b class="${net < 0 ? 'red' : ''}">${net < 0 ? sgn(net) : money(net)}</b></div>`);
+  ve('#msum', `<div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${out ? sgn(-out) : money(0)}</b></div><div>${net < 0 ? 'Chi vượt tiền vào' : 'Chênh lệch'}<b class="${net < 0 ? 'red' : ''}">${net < 0 ? sgn(net) : money(net)}</b></div>`);
   rCompare(y, m);
   if (!SEL.startsWith(ym)) SEL = ym === TODAY.slice(0, 7) ? TODAY : ym + '-01';
   const byDay = {}, evDay = {}; S.ev.forEach(e => { evDay[e.date] = (evDay[e.date] || 0) + 1; });
@@ -411,7 +411,7 @@ function rMonth() {
     return `<div class="brow tap" data-nhom="${esc(c)}" role="button" tabindex="0" aria-expanded="${mo}"><div class="t"><span>${esc(catName(c))}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${v / out * 100}%"></i></div><small>${so(v / out * 100, 0)}% · ${ds.length} khoản</small></div>` + (mo ? `<div class="con">${ds.map(t => txRow(t, dm(t.date))).join('')}</div>` : '');
   }).join('') || '<p class="empty">Chưa chi khoản nào trong tháng này.</p>');
   TONG = 'Tổng kết tháng ' + (m + 1) + '/' + y + '\n'
-    + 'Tiền vào: ' + money(inn) + ' · Đã chi: ' + money(out) + ' · ' + (net < 0 ? 'Chi vượt: ' + money(-net) : 'Còn lại: ' + money(net)) + '\n'
+    + 'Tiền vào: ' + money(inn) + ' · Đã chi: ' + money(out) + ' · ' + (net < 0 ? 'Chi vượt: ' + money(-net) : 'Chênh lệch: ' + money(net)) + '\n'
     + (nhom.length ? 'Chi theo nhóm: ' + nhom.map(([c, v]) => catName(c) + ' ' + money(v)).join('; ') + '\n' : '')
     + (days.length ? 'Thói quen: ' + H.map(x => x.t + ' ' + cnt(x) + '/' + days.length).join('; ') : '');
   boChep();
@@ -441,9 +441,11 @@ const dangCo = () => S.moc ? C.dangCo(S.moc, S.tx, S.debts, TODAY) : null;
 const soCo = v => `<b class="${v < 0 ? 'red' : ''}">${sgn(v)}</b>`;
 function rDong() {
   const ky = C.kyLuong(kyNgay(), NOW), ds = S.tx.filter(t => t.date >= ky.tu && t.date <= TODAY), inn = sumIn(ds), out = sumOut(ds), x = dangCo();
-  ve('#dong', `<div class="st">Kỳ ${dm(ky.tu)} đến ${dm(ky.den)}<button type="button" data-moc>${x ? 'Nhập lại số dư' : 'Nhập số dư'}</button></div><div class="sumc"><div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${sgn(-out)}</b></div>`
-    + (x ? `<div>Đang có${soCo(x.co)}</div></div><p class="foot">Nhập ${dm(S.moc.ngay)}: ${sgn(S.moc.so)} · từ đó vào trừ chi ${sgn(x.thuChi, true)}${x.muon ? ' · cho mượn, trả nợ ' + sgn(-x.muon, true) : ''}</p>`
-      : `<div>Vào trừ chi${soCo(inn - out)}</div></div><p class="foot">Nhập số tiền đang giữ để app tính “Đang có” sau mỗi khoản.</p>`));
+  const net = inn - out; // hai khung riêng: thu chi của kỳ, và tiền đang giữ. Gộp một khung thì dễ tưởng Đang có = Tiền vào − Đã chi
+  ve('#dong', `<div class="st">Kỳ ${dm(ky.tu)} đến ${dm(ky.den)}</div><div class="sumc"><div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${sgn(-out)}</b></div><div>${net < 0 ? 'Chi vượt tiền vào' : 'Chênh lệch'}${soCo(net)}</div></div>`
+    + `<div class="st">Số dư<button type="button" data-moc>${x ? 'Nhập lại số dư' : 'Nhập số dư'}</button></div>`
+    + (x ? `<div class="sumc"><div>Đang có${soCo(x.co)}</div></div><p class="foot">Nhập ${dm(S.moc.ngay)}: ${sgn(S.moc.so)} · từ đó vào trừ chi ${sgn(x.thuChi, true)}${x.muon ? ' · cho mượn, trả nợ ' + sgn(-x.muon, true) : ''}</p>`
+      : '<p class="foot">Nhập số tiền đang giữ để app tính “Đang có” sau mỗi khoản.</p>'));
 }
 function mocForm() {
   openForm({ title: S.moc ? 'Nhập lại số dư' : 'Nhập số dư', info: 'Nhập số thật đang có lúc này. App lấy đúng số này làm số dư, chỉ khoản phát sinh sau đó mới cộng trừ.' + (S.bank.wait.length ? ' Còn ' + S.bank.wait.length + ' giao dịch ngân hàng chờ bạn xem, nên xử lý trước rồi hãy nhập.' : ''), saveLabel: 'Lưu',
@@ -564,7 +566,7 @@ function openSheet(tx, day, pre) {
   setKind(tx ? tx.kind : pre ? pre.kind : 'out');
   if (tx) themChon('#cat', tx.cat || '', tx.cat ? catName(tx.cat) : 'Chưa rõ'); else $('#cat').value = pre ? pre.cat : $('#cat').options[0].value; if ($('#cat').selectedIndex < 0) $('#cat').selectedIndex = 0;
   syncRate(); if (tx && tx.rate > 0 && $('#cur').value !== 'VND') $('#rate').value = String(tx.rate).replace('.', ',');
-  $('#amt').value = tx ? String(tx.amt ?? tx.vnd).replace('.', ',') : pre && pre.amt ? pre.amt.toLocaleString('vi-VN') : '';
+  $('#amt').value = tx ? String(tx.amt ?? tx.vnd).replace('.', ',') : pre && pre.amt ? pre.amt.toLocaleString('vi-VN') : ''; $('#amt')._cham = /^\d{1,3}(\.\d{3})+$/.test($('#amt').value) ? $('#amt').value : undefined;
   $('#dt').value = tx ? tx.date : (day || TODAY);
   $('#note').value = tx ? tx.note || '' : pre ? pre.note || '' : '';
   if (tx) GOC = dang();
@@ -1168,7 +1170,7 @@ function noteForm(k) {
 /* ---------- Cài đặt ---------- */
 // ô cài đặt đọc ra rồi ghi lại đúng nội dung này, nên phải là số đầy đủ, không rút gọn
 const full = v => v.toLocaleString('vi-VN', { maximumFractionDigits: 6 });
-const oNganSach = id => { const nm = catName(id), b = S.cfg.budgets[id] || {}, f = x => x > 0 ? full(x) : ''; return `<div class="field"><span>${esc(nm)}</span><input data-b="${esc(id)}" data-k="lo" inputmode="decimal" placeholder="Dưới" value="${f(b.lo)}" aria-label="${esc(nm)} mức dưới"><input data-b="${esc(id)}" data-k="hi" inputmode="decimal" placeholder="Trên" value="${f(b.hi)}" aria-label="${esc(nm)} mức trên"></div>`; };
+const oNganSach = id => { const nm = catName(id), b = S.cfg.budgets[id] || {}, f = x => x > 0 ? full(x) : ''; return `<div class="field"><span>${esc(nm)}</span><input data-b="${esc(id)}" data-k="lo" inputmode="decimal" data-tien placeholder="Dưới" value="${f(b.lo)}" aria-label="${esc(nm)} mức dưới"><input data-b="${esc(id)}" data-k="hi" inputmode="decimal" data-tien placeholder="Trên" value="${f(b.hi)}" aria-label="${esc(nm)} mức trên"></div>`; };
 const oThe = (c, i) => `<div class="field" data-ci="${i}"><input data-c="n" value="${esc(c.n)}" style="text-align:left;color:var(--ink)" aria-label="Tên thẻ"><input data-c="fee" inputmode="decimal" placeholder="Phí %" value="${esc(String(c.fee ?? '').replace('.', ','))}" style="flex:0 0 70px" aria-label="Phí ngoại tệ %"><button type="button" class="nb" data-rmcard="${i}" aria-label="Xóa thẻ" style="color:var(--red);font-size:22px">−</button></div>`;
 const oCai = () => $$('#v-cai :is([id^=s-]:not(select,button),[data-b],[data-c])').filter(el => 'value' in el), daDoi = el => el.value !== (el._goc ?? ''); // _goc: chữ lúc mở ra; ô mới thêm coi như gốc là trống
 const chuaLuu = () => oCai().some(daDoi);
@@ -1469,6 +1471,39 @@ $('#sheet').addEventListener('close', () => { PENDING = null; EDIT = null; MAT =
 $('#form').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); $('#fm-save').click(); } });
 $('#qtext').addEventListener('input', quick);
 $('#qtext').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveEvent(false); } });
+// Ô tiền tự chấm phân nhóm khi đang gõ số trơn (10000000 → 10.000.000). Chấm của app chỉ để nhìn: gõ thêm bất cứ thứ gì
+// không phải chữ số (k, tr, dấu lẻ) thì bỏ chấm đó đi, chuỗi đọc ra đúng như người dùng gõ. _cham = giá trị app đã chấm
+const SO_TRON = /^(\d*|\d{1,3}(\.\d{3})+)$/;
+document.addEventListener('beforeinput', e => { if (e.target.matches?.('[data-tien]')) e.target._truoc = e.target.value; }, true);
+document.addEventListener('input', e => {
+  const o = e.target; if (!o.matches?.('[data-tien]')) return;
+  const truoc = o._truoc ?? '', v = o.value, cua = truoc !== '' && truoc === o._cham, them = e.data ?? e.dataTransfer?.getData('text') ?? '';
+  const so = /^\d+$/.test(them) && SO_TRON.test(truoc), xoa = /^delete/.test(e.inputType) && (cua || truoc === o.defaultValue && SO_TRON.test(truoc));
+  o._cham = undefined;
+  let moi = v;
+  if ((so || xoa) && /^[\d.]+$/.test(v)) moi = o._cham = v.replace(/\./g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  else if (cua && !xoa) moi = v.startsWith(truoc) ? truoc.replace(/\./g, '') + v.slice(truoc.length) : v.replace(/\./g, '');
+  if (moi === v) return;
+  const soTruoc = v.slice(0, o.selectionStart ?? v.length).replace(/\./g, '').length; // giữ con trỏ sau đúng chữ số vừa gõ
+  const cuoi = v.length - (o.selectionStart ?? v.length); // bỏ chấm thì con trỏ tính từ cuối chuỗi, vì chữ vừa gõ có thể chính là dấu chấm
+  o.value = moi;
+  let i = 0; for (let n = 0; i < moi.length && n < soTruoc; i++) if (moi[i] !== '.') n++;
+  if (o._cham !== moi) i = Math.max(0, moi.length - cuoi);
+  o.setSelectionRange?.(i, i);
+}, true);
+// Nút 000: bàn phím số của iPhone không thêm phím được. Ô số tiền lớn có nút cố định; ô trong biểu mẫu thì nút đi theo ô đang gõ
+const NUT000 = document.createElement('button'); NUT000.type = 'button'; NUT000.className = 'k000'; NUT000.textContent = '000'; NUT000.setAttribute('aria-label', 'Thêm ba số 0');
+let O_TIEN = null;
+document.addEventListener('focusin', e => { const o = e.target; if (!o.matches?.('[data-tien]') || o.id === 'amt' || o.dataset.b) return; /* ô ngân sách hai ô một hàng: chèn nút sẽ đẩy ô đi ngay dưới ngón tay */ O_TIEN = o; o.before(NUT000); });
+document.addEventListener('focusout', e => { if (e.target === O_TIEN) { NUT000.remove(); O_TIEN = null; } });
+const them000 = o => {
+  if (!o || !SO_TRON.test(o.value) || !/[1-9]/.test(o.value)) return;
+  const moi = (o.value.replace(/\./g, '').replace(/^0+/, '') + '000').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  o.focus(); o._truoc = ''; o.value = moi; o.setSelectionRange(moi.length, moi.length);
+  o.dispatchEvent(new Event('input', { bubbles: true })); o._cham = moi; // xem trước chạy lại; chấm này là của app
+};
+document.addEventListener('pointerdown', e => { if (e.target.closest?.('.k000')) e.preventDefault(); }); // giữ bàn phím không đóng
+document.addEventListener('click', e => { const b = e.target.closest?.('.k000'); if (!b) return; e.preventDefault(); them000(b === NUT000 ? O_TIEN : $('#amt')); });
 $('#amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); saveSheet(); } });
 ['#amt', '#card', '#rate', '#note'].forEach(s => $(s).addEventListener('input', previewTx));
 $('#cur').addEventListener('change', () => { syncRate(); previewTx(); });

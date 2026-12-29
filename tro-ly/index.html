@@ -155,6 +155,9 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 .sumc>div+div{border-top:1px solid var(--sep)}
 .sumc b{font-size:16px;font-weight:600;color:var(--ink)}
 .sumc>div:last-child{color:var(--ink);font-weight:600}.sumc>div:last-child b{font-weight:700}
+#dong .sumc+.st{margin-top:22px}
+.k000{min-width:60px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);font:600 16px/1 inherit;font-family:inherit;flex:none;touch-action:manipulation}
+.field .k000{margin-left:auto;margin-right:8px}
 .dow,.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .dow{text-align:center;font-size:12px;font-weight:600;color:var(--ink2);padding-bottom:6px}
 .days{gap:4px}
@@ -330,7 +333,7 @@ dialog::backdrop{background:rgba(17,17,19,.35)}
 <dialog id="sheet"><div class="sheet" role="document">
   <div class="sbar"><button type="button" id="sh-cancel">Hủy</button><b id="sh-title">Khoản mới</b><button type="button" id="sh-save">Thêm</button></div>
   <div class="seg" id="kindseg" role="group" aria-label="Loại"><button type="button" data-kind="out" aria-pressed="true">Tiền ra</button><button type="button" data-kind="in" aria-pressed="false">Tiền vào</button><button type="button" data-kind="ev" aria-pressed="false">Lịch hẹn</button></div>
-  <div class="amtbox" id="amtbox"><input id="amt" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Số tiền"><p class="sub" id="fxprev" aria-live="polite">Gõ 50k, 1,5tr, 1tr2 hoặc 85000</p></div>
+  <div class="amtbox" id="amtbox"><input id="amt" inputmode="decimal" data-tien placeholder="0" autocomplete="off" aria-label="Số tiền"><button type="button" class="k000" aria-label="Thêm ba số 0">000</button><p class="sub" id="fxprev" aria-live="polite">Gõ 50k, 1,5tr, 1tr2 hoặc 85000</p></div>
   <div class="amtbox qbox" id="evbox" hidden><input id="qtext" placeholder="Họp KH 14h30 mai" autocomplete="off" aria-label="Gõ nhanh lịch hẹn"><p class="sub" id="qprev"></p></div>
   <div class="card" id="g-ev" hidden>
     <label class="field"><span>Tiêu đề</span><input id="ev-title" maxlength="100" placeholder="Bắt buộc"></label>
