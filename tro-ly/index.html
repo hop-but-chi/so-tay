@@ -141,9 +141,33 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
   <section id="v-hom" class="view lm-home">
     <div class="head"><div><span class="k" id="today"></span><h1>Hôm nay</h1></div>
       <div class="arrows"><button class="ib" type="button" data-gd-open aria-label="Giao diện" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.500 0 2-1 1.600-2.100-.6-1.600.3-2.900 2-2.900H18a2.700 2.700 0 0 0 2.700-2.800C20.500 7.500 16.700 3.500 12 3.500z"/><path d="M7.800 12.500h.01M9.500 8.300h.01M14.300 7.800h.01" stroke-width="2.600"/></svg></button><button class="ib" type="button" data-go="cai" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></div>
+    <section class="os-hero" aria-label="Tổng quan tài chính">
+      <span class="os-eyebrow">FINANCE OS · 03</span><small>Số dư ước tính theo sổ</small><strong id="os-balance">—</strong><small id="os-anchor"></small>
+      <div class="os-two"><div><small>Thu tháng này · đã ghi</small><b id="os-in">—</b></div><div><small>Chi tháng này · đã ghi</small><b id="os-out">—</b></div></div>
+      <button type="button" data-moc id="os-balance-action">Nhập số dư</button>
+    </section>
+    <div class="os-actions" aria-label="Thao tác nhanh">
+      <button type="button" data-os-entry="out"><i aria-hidden="true">↗</i>Chi tiền</button><button type="button" data-os-entry="in"><i aria-hidden="true">↙</i>Thu tiền</button><button type="button" data-bank><i aria-hidden="true">≋</i>Đối chiếu</button><button type="button" data-go="tien"><i aria-hidden="true">◎</i>Tài chính</button>
+    </div>
+    <div class="os-section-title">Ghi nhanh</div>
     <form class="qin" id="quickf"><input id="quickin" maxlength="120" placeholder="Ghi nhanh: cà phê 35k, họp 14h mai…" enterkeyhint="done" autocomplete="off" aria-label="Ghi nhanh"><button class="go" type="submit" aria-label="Ghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></form>
     <p id="lm-quick-hint" class="lm-quick-hint" role="status" aria-live="polite"></p>
     <div class="tiles" id="chips" aria-label="Ghi chi nhanh: chạm để ghi, chạm 2 lần để sửa giá"></div>
+    <section class="os-panel" aria-label="Kế hoạch kỳ lương">
+      <div class="os-heading-row"><h2>Kế hoạch đến kỳ lương</h2><small id="os-period"></small></div>
+      <div><small>Còn lại sau khoản đã biết</small><div class="os-amount" id="os-free">—</div><small id="os-daily">—</small></div>
+      <div class="os-two"><div><small>Quỹ đã dành</small><b id="os-reserve">—</b></div><div><small>Khoản dự kiến</small><b id="os-due">—</b></div></div>
+      <select id="os-fund-mode" aria-label="Quỹ có nằm trong số dư không"><option value="">Quỹ có nằm trong số dư?</option><option value="inside">Có, trừ phần quỹ khỏi số dư</option><option value="outside">Không, số dư đã loại trừ quỹ</option></select>
+      <p id="os-plan-note" role="status"></p><p id="os-debt-note"></p><p id="os-data-warning" class="os-data-warning" hidden></p>
+      <details class="os-details"><summary>Kịch bản số dư 7 / 15 / 30 ngày</summary><div id="os-forecast" class="os-forecast"></div><p>Chỉ trừ chi định kỳ chưa ghi/chưa bỏ qua và chi tương lai đã nhập. Không cộng lương tương lai; chưa tính chi chưa lên kế hoạch hoặc nợ chưa có lịch. Không phải dự báo chắc chắn.</p></details>
+    </section>
+    <section class="os-panel" aria-label="Cần xử lý"><div class="os-heading-row"><h2>Trung tâm xử lý</h2><small>Không tự xác nhận</small></div>
+      <button class="os-cta" type="button" data-bank><span>Giao dịch chờ duyệt</span><b class="os-count" id="os-bank-count">0</b></button>
+      <button class="os-cta" type="button" data-go="tien"><span>Kỳ định kỳ quá hạn / 7 ngày tới</span><b class="os-count" id="os-obligation-count">0</b></button>
+      <button class="os-cta" type="button" data-go="viec"><span>Việc đến hạn</span><b class="os-count" id="os-task-count">0</b></button>
+      <button class="os-cta" type="button" data-backup><span>Mở sao lưu</span><span aria-hidden="true">›</span></button>
+    </section>
+    <section class="os-panel" aria-label="Chi tiêu 14 ngày"><div class="os-heading-row"><h2>Nhịp chi 14 ngày</h2><button class="os-button" type="button" data-go="thang">Xem sổ</button></div><div id="os-chart" class="os-chart" aria-hidden="true"></div><p id="os-chart-label"></p></section>
     <div class="spend"><div id="spend"></div><div id="vua-wrap" hidden><div id="vua"></div></div></div>
     <div class="sec lm-action-center"><div class="st">Việc hôm nay<button type="button" data-go="viec">Xem tất cả</button></div><div class="card"><div class="todo" id="todo"></div><div id="agenda"></div></div></div>
     <details class="cachgo" id="quickprev"><summary>Cách gõ ghi nhanh</summary><p class="foot">Có số tiền → khoản chi · có giờ → lịch hẹn · còn lại → việc. “+2tr …” là tiền vào, “Lan trả 200k” gạch nợ, “mua hộ Lan 200k” là cho nợ, “nợ Thông 150k” là mình nợ, “ăn tối 320k chia 2” ghi phần của mình, “ramen 850 yên” tính theo tỷ giá. Để trống rồi bấm + để mở bảng nhập đầy đủ.</p></details>
@@ -181,6 +205,15 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 .dhead b{font-size:16px;font-weight:600}
 </style>
   <section id="v-thang" class="view lm-month" hidden>
+    <div class="head"><div><span class="k">Tìm kiếm · lọc · đối chiếu</span><h1>Giao dịch</h1></div><button class="pill" type="button" data-os-entry="out">Ghi chi</button></div>
+    <section class="os-panel" aria-label="Tìm và lọc giao dịch"><div class="os-heading-row"><h2>Sổ giao dịch</h2><div class="os-inline"><button type="button" class="os-button" id="os-calendar-jump">Lịch tháng</button><button type="button" class="os-button" id="os-reset">Đặt lại</button></div></div>
+      <div class="os-filters"><label>Tìm kiếm<input id="os-search" type="search" placeholder="Tên, số tiền, nguồn…" autocomplete="off" maxlength="120"></label>
+      <label>Thời gian<select id="os-period-filter"><option value="all">Tất cả</option><option value="month">Tháng này đến nay</option><option value="cycle">Kỳ lương đến nay</option><option value="today">Hôm nay</option><option value="future">Ngày tương lai</option></select></label>
+      <label>Loại<select id="os-kind"><option value="">Tất cả</option><option value="out">Chi</option><option value="in">Thu</option></select></label>
+      <label>Nhóm<select id="os-cat"><option value="">Tất cả nhóm</option></select></label><label>Nguồn<select id="os-source"><option value="">Tất cả</option><option value="bank">Ngân hàng</option><option value="manual">Ghi tay</option></select></label></div>
+      <p id="os-count" role="status"></p><p id="os-totals"></p><div id="os-list"></div><button id="os-more" class="os-button" type="button" hidden>Xem thêm 30 khoản</button>
+    </section>
+    <div class="os-section-title">Lịch &amp; báo cáo tháng</div><p class="foot">Lịch tháng gồm mọi khoản đã nhập cho tháng đang xem, kể cả khoản có ngày tương lai.</p>
     <div class="head"><div><span class="k" id="myear"></span><h1 id="mname"></h1></div>
       <div class="arrows"><button class="ib" type="button" id="mprev" aria-label="Tháng trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><button class="ib" type="button" id="mnext" aria-label="Tháng sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
     <div class="sumc lm-month-summary" id="msum"></div>
@@ -208,7 +241,7 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 .av.me{background:var(--greenbg);color:var(--green)}.av.i{background:var(--redbg);color:var(--red)}
 </style>
   <section id="v-tien" class="view lm-money" hidden>
-    <div class="head"><div><span class="k">Chủ động với từng khoản</span><h1>Tiền</h1></div><button class="pill" type="button" data-add>Thêm</button></div>
+    <div class="head"><div><span class="k">Chủ động với từng khoản</span><h1>Tài chính</h1></div><button class="pill" type="button" data-add>Thêm</button></div>
     <div class="sec" id="dong"></div>
     <div class="lm-summary-host" id="lm-money-note" aria-label="Thông tin quỹ và khoản nợ"></div>
     <div class="sec" id="funds"></div>
@@ -302,8 +335,8 @@ body.typing .tabs{display:none}
 </style>
 <nav class="tabs" data-gd-thanh id="tabs" aria-label="Các trang"><i class="ind" aria-hidden="true"></i>
   <button type="button" data-go="hom" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.2 12 4l8 7.200V18.500a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500z"/><path d="M9.500 20v-5.500h5V20"/></svg>Hôm nay</button>
-  <button type="button" data-go="thang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>Tháng</button>
-  <button type="button" data-go="tien"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V7a2.500 2.500 0 0 1 2.500-2.500H16V8"/><rect x="4" y="8" width="16.500" height="12" rx="3"/><path d="M16.500 14h.01" stroke-width="2.800"/></svg>Tiền</button>
+  <button type="button" data-go="thang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5.500" width="16" height="14.500" rx="3"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/></svg>Giao dịch</button>
+  <button type="button" data-go="tien"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V7a2.500 2.500 0 0 1 2.500-2.500H16V8"/><rect x="4" y="8" width="16.500" height="12" rx="3"/><path d="M16.500 14h.01" stroke-width="2.800"/></svg>Tài chính</button>
   <button type="button" data-go="viec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="m8.300 12.300 2.600 2.600 4.900-5.400"/></svg>Việc<span class="badge" id="vbadge" hidden></span></button>
 </nav>
 
@@ -426,8 +459,10 @@ body{background:transparent;font-family:var(--g-font)}
 @media(max-width:380px){#s-bud .field{flex-wrap:wrap}#s-bud .field>span{flex:1 0 100%}}:root[data-gd-size=lon] #s-bud .field{flex-wrap:wrap}:root[data-gd-size=lon] #s-bud .field>span{flex:1 0 100%}
 </style>
 <link rel="stylesheet" href="life-money.css">
+<link rel="stylesheet" href="finance-os.css">
 <script src="calc.js"></script>
 <script src="bank.js"></script>
+<script src="finance-os.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
