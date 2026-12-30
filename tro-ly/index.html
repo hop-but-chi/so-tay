@@ -138,13 +138,14 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 .warn[hidden]{display:none}.warn p{margin:0;flex:1}.warn .mini{flex:none}
 </style>
   <div class="warn" id="warn" role="alert" hidden><p id="warn-t"></p><button type="button" class="mini" data-go="cai" data-muc="c-cao">Mở sao lưu</button></div>
-  <section id="v-hom" class="view">
+  <section id="v-hom" class="view lm-home">
     <div class="head"><div><span class="k" id="today"></span><h1>Hôm nay</h1></div>
       <div class="arrows"><button class="ib" type="button" data-gd-open aria-label="Giao diện" aria-expanded="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.500a8.500 8.500 0 1 0 0 17c1.500 0 2-1 1.600-2.100-.6-1.600.3-2.900 2-2.900H18a2.700 2.700 0 0 0 2.700-2.800C20.500 7.500 16.700 3.500 12 3.500z"/><path d="M7.800 12.500h.01M9.500 8.300h.01M14.300 7.800h.01" stroke-width="2.600"/></svg></button><button class="ib" type="button" data-go="cai" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button></div></div>
     <form class="qin" id="quickf"><input id="quickin" maxlength="120" placeholder="Ghi nhanh: cà phê 35k, họp 14h mai…" enterkeyhint="done" autocomplete="off" aria-label="Ghi nhanh"><button class="go" type="submit" aria-label="Ghi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></form>
+    <p id="lm-quick-hint" class="lm-quick-hint" role="status" aria-live="polite"></p>
     <div class="tiles" id="chips" aria-label="Ghi chi nhanh: chạm để ghi, chạm 2 lần để sửa giá"></div>
     <div class="spend"><div id="spend"></div><div id="vua-wrap" hidden><div id="vua"></div></div></div>
-    <div class="sec"><div class="st">Việc hôm nay<button type="button" data-go="viec">Xem tất cả</button></div><div class="card"><div class="todo" id="todo"></div><div id="agenda"></div></div></div>
+    <div class="sec lm-action-center"><div class="st">Việc hôm nay<button type="button" data-go="viec">Xem tất cả</button></div><div class="card"><div class="todo" id="todo"></div><div id="agenda"></div></div></div>
     <details class="cachgo" id="quickprev"><summary>Cách gõ ghi nhanh</summary><p class="foot">Có số tiền → khoản chi · có giờ → lịch hẹn · còn lại → việc. “+2tr …” là tiền vào, “Lan trả 200k” gạch nợ, “mua hộ Lan 200k” là cho nợ, “nợ Thông 150k” là mình nợ, “ăn tối 320k chia 2” ghi phần của mình, “ramen 850 yên” tính theo tỷ giá. Để trống rồi bấm + để mở bảng nhập đầy đủ.</p></details>
   </section>
 
@@ -179,16 +180,17 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 .dhead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 12px;font-size:18px;line-height:1.25;font-weight:700}
 .dhead b{font-size:16px;font-weight:600}
 </style>
-  <section id="v-thang" class="view" hidden>
+  <section id="v-thang" class="view lm-month" hidden>
     <div class="head"><div><span class="k" id="myear"></span><h1 id="mname"></h1></div>
       <div class="arrows"><button class="ib" type="button" id="mprev" aria-label="Tháng trước"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button><button class="ib" type="button" id="mnext" aria-label="Tháng sau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button></div></div>
-    <div class="sumc" id="msum"></div>
+    <div class="sumc lm-month-summary" id="msum"></div>
+    <div class="lm-summary-host" id="lm-month-note" aria-label="Thông tin tháng"></div>
     <div class="sec" id="mcmp-wrap" hidden><div class="st">So với tháng trước</div><div class="card" id="mcmp"></div></div>
-    <div><div class="dow"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div><div class="days" id="days"></div>
+    <div class="lm-calendar" aria-label="Lịch thu chi"><div class="lm-section-caption">Nhịp chi tiêu trong tháng</div><div class="dow"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div><div class="days" id="days"></div>
       <div class="legend">Số trong ô: nghìn đồng đã chi · Ít<i style="background:var(--h1)"></i><i style="background:var(--h2)"></i><i style="background:var(--h3)"></i>Nhiều · <span class="dot" style="background:var(--green)"></span>tiền vào · <span class="dot" style="background:var(--blue)"></span>lịch hẹn</div></div>
-    <div class="sec"><div class="dhead" id="dtitle"></div><div class="card" id="dlist"></div></div>
-    <div class="sec"><div class="st">Thói quen trong tháng</div><div class="card" id="mhab"></div></div>
-    <div class="sec"><div class="st">Chi theo nhóm</div><div class="card" id="mcat"></div>
+    <div class="sec lm-day-detail"><div class="dhead" id="dtitle"></div><div class="card" id="dlist"></div></div>
+    <div class="sec lm-habit-history"><div class="st">Thói quen trong tháng</div><div class="card" id="mhab"></div></div>
+    <div class="sec lm-category-report"><div class="st">Chi theo nhóm</div><div class="card" id="mcat"></div>
       <button class="btn plain" id="copy" type="button">Sao chép tổng kết tháng</button></div>
   </section>
 
@@ -205,23 +207,25 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 .av{flex:none;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;font-size:14px;font-weight:700}
 .av.me{background:var(--greenbg);color:var(--green)}.av.i{background:var(--redbg);color:var(--red)}
 </style>
-  <section id="v-tien" class="view" hidden>
-    <div class="head"><h1>Tiền</h1><button class="pill" type="button" data-add>Thêm</button></div>
+  <section id="v-tien" class="view lm-money" hidden>
+    <div class="head"><div><span class="k">Chủ động với từng khoản</span><h1>Tiền</h1></div><button class="pill" type="button" data-add>Thêm</button></div>
     <div class="sec" id="dong"></div>
+    <div class="lm-summary-host" id="lm-money-note" aria-label="Thông tin quỹ và khoản nợ"></div>
     <div class="sec" id="funds"></div>
-    <div class="sec"><div class="st">Khoản định kỳ<button type="button" data-go="cai" data-muc="c-rec">Sửa</button></div><div class="card" id="recs"></div></div>
-    <div class="sec"><div class="st">Ai nợ ai</div><div class="card" id="debts"></div></div>
+    <div class="sec lm-recurring"><div class="st">Khoản định kỳ<button type="button" data-go="cai" data-muc="c-rec">Sửa</button></div><div class="card" id="recs"></div></div>
+    <div class="sec lm-debts"><div class="st">Ai nợ ai</div><div class="card" id="debts"></div></div>
     <p class="foot">Bỏ tiền vào quỹ, cho mượn hay được trả nợ là chuyển tiền, không cộng vào Tiền vào / Đã chi.</p>
-    <div class="sec"><div class="st" id="budhdr">Ngân sách tháng này</div><div class="card" id="budgets"></div></div>
-    <div class="card"><div class="row tap" data-bank role="button" tabindex="0"><div class="main"><span>Giao dịch ngân hàng</span><small id="bk-tt">Dán thông báo, SMS hoặc email; app tự đọc và bỏ trùng</small></div><span class="chev">›</span></div></div>
+    <div class="sec lm-budget"><div class="st" id="budhdr">Ngân sách tháng này</div><div class="card" id="budgets"></div></div>
+    <div class="card lm-bank-entry"><div class="row tap" data-bank role="button" tabindex="0"><div class="main"><span>Giao dịch ngân hàng</span><small id="bk-tt">Dán thông báo, SMS hoặc email; app tự đọc và bỏ trùng</small></div><span class="chev">›</span></div></div>
   </section>
 
-  <section id="v-viec" class="view" hidden>
-    <div class="head"><h1>Việc</h1></div>
+  <section id="v-viec" class="view lm-tasks" hidden>
+    <div class="head"><div><span class="k">Từng việc một, nhẹ đầu hơn</span><h1>Việc</h1></div><button class="ib" type="button" data-go="hom" aria-label="Xem thói quen hôm nay"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/><circle cx="12" cy="12" r="4"/></svg></button></div>
     <form class="qin" id="taskf"><input id="taskin" maxlength="100" placeholder="Thêm việc: gọi lại KH thứ 6…" enterkeyhint="done" autocomplete="off" aria-label="Thêm việc"><button class="go" type="submit" aria-label="Thêm việc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></form>
     <p class="foot" id="taskprev">Gõ kèm hạn nếu có: mai, thứ 6, 20/12…</p>
+    <div class="lm-summary-host" id="lm-task-summary" aria-label="Tổng quan công việc"></div>
     <div class="card" id="tasks"></div>
-    <div class="sec" id="upwrap"><div class="st">Lịch sắp tới</div><div class="card" id="upcoming"></div></div>
+    <div class="sec lm-upcoming" id="upwrap"><div class="st">Lịch sắp tới</div><div class="card" id="upcoming"></div></div>
   </section>
 
 <style>
@@ -236,8 +240,8 @@ dialog .toast.show{pointer-events:none}dialog .toast.show button{pointer-events:
 body.typing .luu.noi .btn{bottom:calc(12px + var(--kb,0px)/var(--g-zoom,1))}
 #v-cai:has(.luu.noi){padding-bottom:76px}#v-cai :is(input,textarea){scroll-margin:12px 0 170px}
 </style>
-  <section id="v-cai" class="view" hidden>
-    <div class="head"><h1>Cài đặt</h1><button class="ib" type="button" data-go="hom" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <section id="v-cai" class="view lm-settings" hidden>
+    <div class="head"><div><span class="k">Không gian của bạn</span><h1>Cài đặt</h1></div><button class="ib" type="button" data-go="hom" aria-label="Đóng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="card"><div class="row tap" data-gd-open role="button" tabindex="0"><div class="main"><span>Giao diện</span><small>Nền, sáng/tối, màu nhấn, cỡ chữ</small></div><span class="chev">›</span></div></div>
     <div class="card muc">
       <details id="c-pre"><summary class="row"><span class="main"><span>Ghi chi nhanh</span><small></small></span></summary>
@@ -421,6 +425,7 @@ body{background:transparent;font-family:var(--g-font)}
 @supports (transition-behavior:allow-discrete){dialog{position:fixed;inset:0;z-index:40;transition:display .2s allow-discrete,overlay .2s allow-discrete}.alert .box{transition:opacity .2s}dialog .sheet{transition:transform .2s cubic-bezier(.4,0,.7,.2)}dialog:not([open]){pointer-events:none}dialog:not([open]) .sheet{transform:translateY(100%);animation:none}dialog:not([open]) .box{opacity:0}dialog::backdrop{transition:background-color .2s,display .2s allow-discrete,overlay .2s allow-discrete}dialog:not([open])::backdrop{background-color:transparent}}
 @media(max-width:380px){#s-bud .field{flex-wrap:wrap}#s-bud .field>span{flex:1 0 100%}}:root[data-gd-size=lon] #s-bud .field{flex-wrap:wrap}:root[data-gd-size=lon] #s-bud .field>span{flex:1 0 100%}
 </style>
+<link rel="stylesheet" href="life-money.css">
 <script src="calc.js"></script>
 <script src="bank.js"></script>
 <script src="app.js"></script>

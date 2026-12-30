@@ -22,6 +22,11 @@ function ve(q, html) {
 }
 let uidCuoi = 0; const uid = () => uidCuoi = Math.max(Date.now(), uidCuoi + 1); // tăng dần, để danh sách luôn đúng thứ tự ghi
 const CHECK = '<svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.3l2.7 2.7L11 4.5"/></svg>';
+// Life & Money: presentation helpers only. Values remain derived from the existing ledger.
+const lmEmpty = (art, title, detail) => `<div class="empty lm-empty"><span class="lm-empty-art" aria-hidden="true">${Tranh(art)}</span><b>${esc(title)}</b><small>${esc(detail)}</small></div>`;
+const lmGroup = (title, count) => `<div class="lm-group-label"><span>${esc(title)}</span><span class="lm-count">${esc(count)}</span></div>`;
+const lmSummary = items => `<div class="lm-summary">${items.map(([value, label, tone]) => `<span${tone ? ` class="${tone}"` : ''}><b>${esc(value)}</b><small>${esc(label)}</small></span>`).join('')}</div>`;
+const lmMeter = (value, total, label) => `<div class="lm-habit-meter" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${value}"><i style="width:${total ? Math.min(100, Math.max(0, value / total * 100)) : 0}%"></i></div>`;
 
 const CURS = ['VND', 'USD', 'EUR', 'JPY', 'KRW', 'CNY', 'THB', 'SGD', 'TWD', 'HKD', 'MYR', 'AUD', 'GBP'];
 const OUT_CATS = [['an', 'Ăn uống'], ['mua', 'Mua sắm'], ['sieuthi', 'Siêu thị'], ['nha', 'Tiền nhà'], ['hd', 'Hóa đơn, điện nước'], ['ai', 'Dịch vụ AI'], ['dl', 'Du lịch'], ['dc', 'Đi lại'], ['cn', 'Chuyển cho cá nhân'], ['sk', 'Sức khỏe, chăm sóc'], ['gt', 'Giải trí, hẹn hò'], ['khac', 'Khác']];
@@ -315,10 +320,11 @@ function bar14() { // 14 ngày gần nhất, cột cuối là hôm nay
 }
 function rHome() {
   $('#today').textContent = DOW[NOW.getDay()] + ', ' + NOW.getDate() + ' tháng ' + (NOW.getMonth() + 1);
+  quickHint();
   const ymNow = TODAY.slice(0, 7), mon = S.tx.filter(t => t.date.startsWith(ymNow)), day = S.tx.filter(t => t.date === TODAY);
   const dOut = sumOut(day);
   if (ve('#spend', `<div class="tien"><div><span class="k">Đã chi hôm nay</span><span class="big" style="display:block">${dOut.toLocaleString('vi-VN')} <small>đ</small></span></div>${bar14()}
-    <div class="thg"><span>Tháng ${NOW.getMonth() + 1}: chi <b>${money(sumOut(mon))}</b></span> · <span>vào <b class="green">${sgn(sumIn(mon), true)}</b></span>${S.moc ? ` · <span>đang có ${soCo(dangCo().co)}</span>` : ''}</div></div>`)) {
+    <div class="thg"><span>Tháng ${NOW.getMonth() + 1}: chi <b>${money(sumOut(mon))}</b></span><span>Tiền vào tháng này <b class="green">${sgn(sumIn(mon), true)}</b></span><span class="lm-balance">${S.moc ? `đang có ${soCo(dangCo().co)}` : 'Chưa nhập số dư · xem tab Tiền'}</span></div></div>`)) {
     lanSo($('#spend .big'), 'ngay'); const b = $('#spend .b14'), k = b ? b.innerHTML : ''; if (b && k !== cotCu) b.classList.add('moc'); cotCu = k;
   } // cột chỉ mọc lại khi số liệu đổi
   ve('#chips', S.cfg.presets.map((p, i) => `<button type="button" class="tile c${i % 6}" data-pre="${i}" aria-label="${esc(p.t)} ${esc(money(p.amt))}">${icon(p.cat, p.t)}<b>${esc(p.t)}</b><small>${p.amt.toLocaleString('vi-VN')}</small></button>`).join('')
@@ -335,22 +341,24 @@ function rHome() {
   const nb = S.bank.wait.length; if (nb) rows.unshift(`<div class="row tap" data-bank role="button" tabindex="0"><div class="main"><span>${nb} giao dịch ngân hàng chờ duyệt</span><small>Chạm để xem và ghi vào app</small></div><span class="chev">›</span></div>`);
   if (hasData && Date.now() - lb > 7 * 864e5) rows.push(`<div class="row tap" data-backup role="button" tabindex="0"><div class="main"><span>Sao lưu dữ liệu</span><small>${lb ? 'Lần trước ' + Math.floor((Date.now() - lb) / 864e5) + ' ngày trước' : 'Chưa sao lưu lần nào'} · chạm để lưu file vào iCloud</small></div><span class="chev">›</span></div>`);
   annualSoon(3).forEach(x => rows.push(`<div class="row"><div class="main"><span>${esc(x.a.t)}</span>${x.age ? `<small>tròn ${x.age} tuổi</small>` : ''}</div><span class="tag${x.days === 0 ? ' today' : ''}">${x.days === 0 ? 'Hôm nay' : 'Còn ' + x.days + ' ngày'}</span></div>`));
-  ve('#todo', rows.join(''));
+  ve('#todo', (rows.length ? lmGroup('Cần để ý', rows.length) : '') + rows.join(''));
 
   // Lịch & việc hôm nay: lịch hẹn theo giờ → việc đến hạn / quá hạn → thói quen
   const nowHM = pad(NOW.getHours()) + ':' + pad(NOW.getMinutes()), evs = evOn(TODAY), h = S.hab[TODAY] || {};
-  const ag = evs.map(e => evRow(e, e.time && (e.end || e.time) < nowHM));
-  dueTasks().forEach(t => { const late = C.daysBetween(fromKey(t.due), NOW); ag.push(taskRow(t, '', 'Việc · ' + (late > 0 ? `<span class="red">quá hạn ${late} ngày</span>` : 'hạn hôm nay'))); });
+  const due = dueTasks(), ag = evs.length ? [lmGroup('Lịch hẹn hôm nay', evs.length), ...evs.map(e => evRow(e, e.time && (e.end || e.time) < nowHM))] : [];
+  if (due.length) ag.push(lmGroup('Việc đến hạn', due.length));
+  due.forEach(t => { const late = C.daysBetween(fromKey(t.due), NOW); ag.push(taskRow(t, '', 'Việc · ' + (late > 0 ? `<span class="red">quá hạn ${late} ngày</span>` : 'hạn hôm nay'))); });
+  if (S.cfg.habits.length) ag.push(lmGroup('Thói quen mỗi ngày', S.cfg.habits.filter(x => h[x.id]).length + '/' + S.cfg.habits.length));
   S.cfg.habits.forEach(x => { const st = streak(x.id); ag.push(habitRow(x, h[x.id], ['Thói quen', x.s || 'mỗi ngày', st > 1 ? st + ' ngày liền' : ''].filter(Boolean).join(' · '))); });
   ve('#agenda', ag.join('') + `<div class="row tap" data-add-ev="${TODAY}" role="button" tabindex="0"><span class="main add">Thêm lịch hẹn</span><span class="chev">+</span></div>`);
 }
 function rBadge() { const b = dueTasks().length; $('#vbadge').hidden = !b; $('#vbadge').textContent = b; }
 function txRow(t, dau) {
   const trong = S.moc && t.date >= S.moc.ngay && t.id > S.moc.l && S.moc.co.includes(t.id) ? ' · trong số dư' : ''; // ghi sau lúc nhập số dư mà không cộng trừ
-  return `<div class="row tap" data-edit="${t.id}" role="button" tabindex="0"><div class="main"><span>${esc(t.note || catName(t.cat))}</span><small>${esc(dau || catName(t.cat))}${isIn(t) || S.cfg.cards.length < 2 ? '' : ' · ' + esc(t.card)}${t.cur !== 'VND' ? ' · ' + money(t.amt, t.cur) + ' × ' + t.rate.toLocaleString('vi-VN') + (t.fee ? ' + phí ' + money(t.fee) : '') : ''}${trong}</small></div><span class="val${isIn(t) ? ' green' : ''}">${isIn(t) ? sgn(t.vnd, true) : sgn(-t.vnd)}</span></div>`;
+  return `<div class="row tap lm-transaction${isIn(t) ? ' is-income' : ''}" data-edit="${t.id}" role="button" tabindex="0"><span class="lm-row-icon" aria-hidden="true">${isIn(t) ? Tranh('xu') : icon(t.cat, t.note)}</span><div class="main"><span>${esc(t.note || catName(t.cat))}</span><small>${esc(dau || catName(t.cat))}${isIn(t) || S.cfg.cards.length < 2 ? '' : ' · ' + esc(t.card)}${t.cur !== 'VND' ? ' · ' + money(t.amt, t.cur) + ' × ' + t.rate.toLocaleString('vi-VN') + (t.fee ? ' + phí ' + money(t.fee) : '') : ''}${trong}</small></div><span class="val${isIn(t) ? ' green' : ''}">${isIn(t) ? sgn(t.vnd, true) : sgn(-t.vnd)}</span></div>`;
 }
 function habitRow(x, on, tag) {
-  return `<div class="row${on ? ' done' : ''}"><button type="button" class="chk${on ? ' on' : ''}" data-h="${esc(x.id)}" aria-pressed="${!!on}" aria-label="${esc(x.t)}">${CHECK}</button><div class="main"><span>${esc(x.t)}</span><small>${esc(tag)}</small></div></div>`;
+  return `<div class="row lm-habit-row${on ? ' done' : ''}"><button type="button" class="chk${on ? ' on' : ''}" data-h="${esc(x.id)}" aria-pressed="${!!on}" aria-label="${esc(x.t)}">${CHECK}</button><div class="main"><span>${esc(x.t)}</span><small>${esc(tag)}</small></div></div>`;
 }
 function streak(id) {
   let c = 0; const d = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
@@ -361,7 +369,7 @@ function streak(id) {
 function evOn(k) { return S.ev.filter(e => e.date === k).sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.id - b.id); }
 function evRow(e, past) { const sub = [e.end ? 'đến ' + e.end : '', e.place, e.note].filter(Boolean); return `<div class="row tap${past ? ' past' : ''}" data-ev="${e.id}" role="button" tabindex="0"><span class="time">${e.time ? esc(e.time) : 'Cả ngày'}</span><span class="evbar"></span><div class="main"><span>${esc(e.title)}</span>${sub.length ? `<small>${sub.map(esc).join(' · ')}</small>` : ''}</div></div>`; }
 function taskRow(t, tag, sub) {
-  return `<div class="row${t.done ? ' done' : ''}"><button type="button" class="chk${t.done ? ' on' : ''}" data-tdone="${t.id}" aria-pressed="${!!t.done}" aria-label="Xong: ${esc(t.t)}">${CHECK}</button><div class="main tap" data-task="${t.id}" role="button" tabindex="0"><span>${esc(t.t)}</span>${sub ? `<small>${sub}</small>` : ''}</div>${tag || ''}</div>`;
+  return `<div class="row lm-task-row${t.done ? ' done' : t.due && t.due < TODAY ? ' is-overdue' : t.due === TODAY ? ' is-today' : ''}"><button type="button" class="chk${t.done ? ' on' : ''}" data-tdone="${t.id}" aria-pressed="${!!t.done}" aria-label="Xong: ${esc(t.t)}">${CHECK}</button><div class="main tap" data-task="${t.id}" role="button" tabindex="0"><span>${esc(t.t)}</span>${sub ? `<small>${sub}</small>` : ''}</div>${tag || ''}</div>`;
 }
 
 /* ---------- Tháng ---------- */
@@ -385,6 +393,7 @@ function rMonth() {
   $('#mname').textContent = 'Tháng ' + (m + 1); $('#myear').textContent = 'Năm ' + y;
   const mon = S.tx.filter(t => t.date.startsWith(ym)), out = sumOut(mon), inn = sumIn(mon), net = inn - out;
   ve('#msum', `<div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${out ? sgn(-out) : money(0)}</b></div><div>${net < 0 ? 'Chi vượt tiền vào' : 'Chênh lệch'}<b class="${net < 0 ? 'red' : ''}">${net < 0 ? sgn(net) : money(net)}</b></div>`);
+  if ($('#lm-month-note')) ve('#lm-month-note', lmSummary([[mon.length, 'khoản đã ghi'], [new Set(mon.map(t => t.date)).size, 'ngày có thu chi'], [S.ev.filter(e => e.date.startsWith(ym)).length, 'lịch hẹn']]));
   rCompare(y, m);
   if (!SEL.startsWith(ym)) SEL = ym === TODAY.slice(0, 7) ? TODAY : ym + '-01';
   const byDay = {}, evDay = {}; S.ev.forEach(e => { evDay[e.date] = (evDay[e.date] || 0) + 1; });
@@ -402,14 +411,14 @@ function rMonth() {
 
   const days = []; for (let d = 1; d <= last; d++) { const k = ym + '-' + pad(d); if (k <= TODAY) days.push(k); }
   const H = S.cfg.habits, cnt = x => days.filter(k => (S.hab[k] || {})[x.id]).length;
-  ve('#mhab', days.length ? H.map(x => `<div class="row"><span class="main"><span>${esc(x.t)}</span></span><span class="val">${cnt(x)}/${days.length} ngày</span></div>`).join('') : '<p class="empty">Tháng này chưa bắt đầu.</p>');
+  ve('#mhab', days.length ? H.map(x => `<div class="row lm-habit-history-row"><span class="main"><span>${esc(x.t)}</span>${lmMeter(cnt(x), days.length, x.t)}</span><span class="val">${cnt(x)}/${days.length} ngày</span></div>`).join('') : lmEmpty('lich', 'Tháng này chưa bắt đầu.', 'Thói quen sẽ được tổng kết theo những ngày bạn đã đánh dấu.'));
   const byCat = {}; mon.filter(t => !isIn(t)).forEach(t => byCat[t.cat] = (byCat[t.cat] || 0) + t.vnd);
   const nhom = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   if (NHOM.ym !== ym) NHOM = { ym, cat: '' };
   ve('#mcat', nhom.map(([c, v]) => { // chạm một nhóm thì các khoản của nhóm đó mở ra ngay bên dưới
     const ds = mon.filter(t => !isIn(t) && t.cat === c).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id), mo = NHOM.cat === c;
-    return `<div class="brow tap" data-nhom="${esc(c)}" role="button" tabindex="0" aria-expanded="${mo}"><div class="t"><span>${esc(catName(c))}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${v / out * 100}%"></i></div><small>${so(v / out * 100, 0)}% · ${ds.length} khoản</small></div>` + (mo ? `<div class="con">${ds.map(t => txRow(t, dm(t.date))).join('')}</div>` : '');
-  }).join('') || '<p class="empty">Chưa chi khoản nào trong tháng này.</p>');
+    return `<div class="brow tap lm-report-category" data-nhom="${esc(c)}" role="button" tabindex="0" aria-expanded="${mo}"><div class="t"><span>${esc(catName(c))}</span><b>${money(v)}</b></div><div class="bar"><i style="width:${v / out * 100}%"></i></div><small>${so(v / out * 100, 0)}% · ${ds.length} khoản</small></div>` + (mo ? `<div class="con">${ds.map(t => txRow(t, dm(t.date))).join('')}</div>` : '');
+  }).join('') || lmEmpty('gio', 'Chưa chi khoản nào trong tháng này.', 'Các nhóm chi sẽ xuất hiện sau khi bạn ghi khoản đầu tiên.'));
   TONG = 'Tổng kết tháng ' + (m + 1) + '/' + y + '\n'
     + 'Tiền vào: ' + money(inn) + ' · Đã chi: ' + money(out) + ' · ' + (net < 0 ? 'Chi vượt: ' + money(-net) : 'Chênh lệch: ' + money(net)) + '\n'
     + (nhom.length ? 'Chi theo nhóm: ' + nhom.map(([c, v]) => catName(c) + ' ' + money(v)).join('; ') + '\n' : '')
@@ -426,6 +435,7 @@ function rDay() {
   ve('#dlist', ann.map(a => `<div class="row"><span class="main"><span>${esc(a.t)}</span></span><span class="tag">Hằng năm</span></div>`).join('')
     + devs.map(e => evRow(e)).join('')
     + items.map(t => txRow(t)).join('')
+    + (!ann.length && !devs.length && !items.length && !S.notes[SEL] ? lmEmpty('lich', 'Ngày này chưa có ghi chép.', 'Thêm một khoản, lịch hẹn hoặc ghi chú bên dưới.') : '')
     + (S.notes[SEL] ? `<div class="row tap" data-note="${SEL}" role="button" tabindex="0"><div class="main"><small>Ghi chú</small><span>${esc(S.notes[SEL])}</span></div><span class="chev">›</span></div>` : '')
     + `<div class="row tap" data-add-day="${SEL}" role="button" tabindex="0"><span class="main add">Thêm khoản hoặc lịch hẹn</span><span class="chev">+</span></div>`
     + (S.notes[SEL] || SEL > TODAY ? '' : `<div class="row tap" data-note="${SEL}" role="button" tabindex="0"><span class="main add">Thêm ghi chú cho ngày này</span><span class="chev">+</span></div>`));
@@ -442,10 +452,10 @@ const soCo = v => `<b class="${v < 0 ? 'red' : ''}">${sgn(v)}</b>`;
 function rDong() {
   const ky = C.kyLuong(kyNgay(), NOW), ds = S.tx.filter(t => t.date >= ky.tu && t.date <= TODAY), inn = sumIn(ds), out = sumOut(ds), x = dangCo();
   const net = inn - out; // hai khung riêng: thu chi của kỳ, và tiền đang giữ. Gộp một khung thì dễ tưởng Đang có = Tiền vào − Đã chi
-  ve('#dong', `<div class="st">Kỳ ${dm(ky.tu)} đến ${dm(ky.den)}</div><div class="sumc"><div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${sgn(-out)}</b></div><div>${net < 0 ? 'Chi vượt tiền vào' : 'Chênh lệch'}${soCo(net)}</div></div>`
+  ve('#dong', `<div class="st">Kỳ ${dm(ky.tu)} đến ${dm(ky.den)}</div><div class="sumc lm-money-flow"><div>Tiền vào<b class="green">${sgn(inn, true)}</b></div><div>Đã chi<b>${sgn(-out)}</b></div><div>${net < 0 ? 'Chi vượt tiền vào' : 'Chênh lệch'}${soCo(net)}</div></div>`
     + `<div class="st">Số dư<button type="button" data-moc>${x ? 'Nhập lại số dư' : 'Nhập số dư'}</button></div>`
-    + (x ? `<div class="sumc"><div>Đang có${soCo(x.co)}</div></div><p class="foot">Nhập ${dm(S.moc.ngay)}: ${sgn(S.moc.so)} · từ đó vào trừ chi ${sgn(x.thuChi, true)}${x.muon ? ' · cho mượn, trả nợ ' + sgn(-x.muon, true) : ''}</p>`
-      : '<p class="foot">Nhập số tiền đang giữ để app tính “Đang có” sau mỗi khoản.</p>'));
+    + (x ? `<div class="sumc lm-money-balance"><div>Đang có${soCo(x.co)}</div></div><p class="foot">Nhập ${dm(S.moc.ngay)}: ${sgn(S.moc.so)} · từ đó vào trừ chi ${sgn(x.thuChi, true)}${x.muon ? ' · cho mượn, trả nợ ' + sgn(-x.muon, true) : ''}</p>`
+      : `<div class="lm-balance-empty">${lmEmpty('xu', 'Chưa nhập số dư', 'Nhập số tiền đang giữ để app tính “Đang có” sau mỗi khoản.')}</div>`));
 }
 function mocForm() {
   openForm({ title: S.moc ? 'Nhập lại số dư' : 'Nhập số dư', info: 'Nhập số thật đang có lúc này. App lấy đúng số này làm số dư, chỉ khoản phát sinh sau đó mới cộng trừ.' + (S.bank.wait.length ? ' Còn ' + S.bank.wait.length + ' giao dịch ngân hàng chờ bạn xem, nên xử lý trước rồi hãy nhập.' : ''), saveLabel: 'Lưu',
@@ -468,12 +478,13 @@ function mocForm() {
 function rMoney() {
   rDong();
   const ym = TODAY.slice(0, 7), mon = S.tx.filter(t => !isIn(t) && t.date.startsWith(ym));
+  if ($('#lm-money-note')) ve('#lm-money-note', lmSummary([[S.funds.length, 'quỹ tiết kiệm'], [S.debts.filter(d => !d.done).length, 'khoản nợ đang mở'], [S.cfg.recurring.filter(r => !(r.until && ym > r.until) || kyQua(r, ym)).length, 'khoản định kỳ']]));
   // quỹ: quỹ đầu tiên chưa đủ làm thẻ lớn, các quỹ khác là dòng bên dưới
   const plan = f => { const p = C.fundPlan(f.target, f.saved, f.deadline, NOW);
     return p.left <= 0 ? 'Đã đủ mục tiêu ' + money(f.target) : p.months === null ? 'Mục tiêu ' + money(f.target) + ' · còn ' + money(p.left) : p.late ? 'Đã qua hạn, còn thiếu ' + money(p.left) : 'Mục tiêu ' + money(f.target) + ' · cần ' + money(p.perMonth) + '/tháng trong ' + p.months + ' tháng'; };
   const fs = S.funds.slice().sort((a, b) => (a.saved >= a.target) - (b.saved >= b.target)), hero = fs[0];
-  ve('#funds', (hero ? `<div class="fund the-mau" data-fund="${hero.id}" role="button" tabindex="0"><div class="top"><div><div class="k">Quỹ ${esc(hero.name)}</div><div class="v">${money(hero.saved)}</div></div><span class="pct">${Math.floor(Math.min(hero.saved / hero.target, 1) * 100)}%</span></div><div class="fb"><i style="width:${Math.min(hero.saved / hero.target, 1) * 100}%"></i></div><small>${esc(plan(hero))}</small>${Tranh(/nhật|du lịch|đi |bay/i.test(hero.name) ? 'maybay' : 'heo')}</div>` : '')
-    + `<div class="card">${fs.slice(1).map(f => `<div class="brow tap" data-fund="${f.id}" role="button" tabindex="0"><div class="t"><span>${esc(f.name)}</span><b>${money(f.saved)}</b></div><div class="bar"><i style="width:${Math.min(f.saved / f.target, 1) * 100}%"></i></div><small>${esc(plan(f))}</small></div>`).join('')}<div class="row tap" data-newfund role="button" tabindex="0"><span class="main add">${hero ? 'Tạo quỹ khác' : 'Tạo quỹ tiết kiệm'}</span><span class="chev">+</span></div></div>`);
+  ve('#funds', '<div class="st">Quỹ tiết kiệm</div>' + (hero ? `<div class="fund the-mau" data-fund="${hero.id}" role="button" tabindex="0"><div class="top"><div><div class="k">Quỹ ${esc(hero.name)}</div><div class="v">${money(hero.saved)}</div></div><span class="pct">${Math.floor(Math.min(hero.saved / hero.target, 1) * 100)}%</span></div><div class="fb"><i style="width:${Math.min(hero.saved / hero.target, 1) * 100}%"></i></div><small>${esc(plan(hero))}</small>${Tranh(/nhật|du lịch|đi |bay/i.test(hero.name) ? 'maybay' : 'heo')}</div>` : '')
+    + `<div class="card lm-fund-list">${hero ? '' : lmEmpty('heo', 'Một mục tiêu, từng khoản nhỏ', 'Tạo quỹ để theo dõi phần tiền dành cho điều bạn muốn làm.')}<div class="lm-fund-items">${fs.slice(1).map(f => `<div class="brow tap" data-fund="${f.id}" role="button" tabindex="0"><div class="t"><span>${esc(f.name)}</span><b>${money(f.saved)}</b></div><div class="bar"><i style="width:${Math.min(f.saved / f.target, 1) * 100}%"></i></div><small>${esc(plan(f))}</small></div>`).join('')}</div><div class="row tap" data-newfund role="button" tabindex="0"><span class="main add">${hero ? 'Tạo quỹ khác' : 'Tạo quỹ tiết kiệm'}</span><span class="chev">+</span></div></div>`);
 
   // khoản định kỳ: ngày, nội dung, số tiền, tháng này đã ghi chưa
   const last = new Date(NOW.getFullYear(), NOW.getMonth() + 1, 0).getDate();
@@ -481,11 +492,11 @@ function rMoney() {
   ve('#recs', recs.length ? recs.map((r, i) => { const done = S.recDone[recKey(ym, r)], sau = ym < r.tu.slice(0, 7), due = !sau && Math.min(r.day, last) <= NOW.getDate(), qua = kyQua(r, ym), con = kyCon(r), het = r.until && ym > r.until, bq = !het && r.amt > 0 && done === 'skip';
       const st = het ? '' : !(r.amt > 0) ? 'Nhắc hằng tháng' : sau ? 'Từ ' + dm(r.tu) : bq ? 'Tháng này: bỏ qua · chạm để mở lại' : done ? 'Tháng này: đã ghi' : due ? 'Tháng này: chưa ghi' : qua ? '' : 'Hằng tháng';
       return `<div class="row${bq ? ' tap' : ''}"${bq ? ` data-recmo="${esc(recKey(ym, r))}" role="button" tabindex="0"` : ''}><span class="dayb c${i % 6}"><small>NGÀY</small><b>${r.day}</b></span><span class="main"><span>${esc(r.t)}</span><small${qua || !done && due && r.amt > 0 ? ' class="red"' : ''}>${[st, qua && (n => n > 1 ? n + ' kỳ trước chưa ghi' : (st ? 't' : 'T') + thang(qua).slice(1) + ' chưa ghi')(kySot(r, ym).length)].filter(Boolean).join(' · ')}${r.until && !r.tg ? ' · đến ' + (+r.until.slice(5)) + '/' + r.until.slice(0, 4) : ''}</small>${r.tg ? `<small>${[con && 'Còn ' + con + ' kỳ đến ' + (+r.until.slice(5)) + '/' + r.until.slice(0, 4), r.ho && 'mua hộ ' + esc(r.ho)].filter(Boolean).join(' · ')}</small>` : ''}</span><span class="val${r.kind === 'in' ? ' green' : ''}">${r.amt > 0 ? (r.kind === 'in' ? sgn(r.amt, true) : money(r.amt)) : ''}</span></div>`; }).join('')
-    : '<p class="empty">Chưa có khoản định kỳ. Bấm Sửa để thêm tiền nhà, internet, lương…</p>');
+    : lmEmpty('lich', 'Chưa có khoản định kỳ.', 'Bấm Sửa để thêm tiền nhà, internet hoặc lịch nhận lương.'));
 
   const open = S.debts.filter(d => !d.done), doneN = S.debts.length - open.length;
   const ini = w => esc((String(w).trim().split(/\s+/).pop() || '?').charAt(0).toUpperCase());
-  ve('#debts', open.sort((a, b) => a.date.localeCompare(b.date)).map(d => `<div class="row tap" data-debt="${d.id}" role="button" tabindex="0"><span class="av ${d.dir === 'owe_me' ? 'me' : 'i'}">${ini(d.who)}</span><div class="main"><span>${d.dir === 'owe_me' ? esc(capS(d.who)) + ' nợ mình' : 'Mình nợ ' + esc(d.who)}</span><small>${[d.note && d.note.split(' · ')[0], 'từ ' + dm(d.date), d.paid ? 'đã trả ' + money(d.paid) : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="val ${d.dir === 'owe_me' ? 'green' : 'red'}">${d.dir === 'owe_me' ? '+' : '−'}${money(d.amt - d.paid)}</span></div>`).join('')
+  ve('#debts', (open.length ? '' : lmEmpty('xu', 'Không có khoản nợ đang mở', 'Khoản cho mượn và khoản mình nợ được theo dõi riêng ở đây.')) + open.sort((a, b) => a.date.localeCompare(b.date)).map(d => `<div class="row tap" data-debt="${d.id}" role="button" tabindex="0"><span class="av ${d.dir === 'owe_me' ? 'me' : 'i'}">${ini(d.who)}</span><div class="main"><span>${d.dir === 'owe_me' ? esc(capS(d.who)) + ' nợ mình' : 'Mình nợ ' + esc(d.who)}</span><small>${[d.note && d.note.split(' · ')[0], 'từ ' + dm(d.date), d.paid ? 'đã trả ' + money(d.paid) : ''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="val ${d.dir === 'owe_me' ? 'green' : 'red'}">${d.dir === 'owe_me' ? '+' : '−'}${money(d.amt - d.paid)}</span></div>`).join('')
     + (doneN ? `<div class="row"><span class="main muted">Đã xong ${doneN} khoản</span><button type="button" class="mini" data-donedebts aria-expanded="${!!S.ui.showDone}">${S.ui.showDone ? 'Thu gọn' : 'Xem'}</button></div>` + (S.ui.showDone ? S.debts.filter(d => d.done).map(d => `<div class="row"><div class="main"><span>${esc(capS(d.who))}</span><small>${[d.dir === 'owe_me' ? 'đã trả mình' : 'mình đã trả', d.note && d.note.split(' · ')[0], dm(d.date), money(d.amt)].filter(Boolean).map(esc).join(' · ')}</small></div><button type="button" class="mini" data-molai="${d.id}" aria-label="Mở lại khoản nợ của ${esc(d.who)}">Mở lại</button><button type="button" class="mini" data-deldebt="${d.id}" aria-label="Xóa khoản nợ của ${esc(d.who)}">Xóa</button></div>`).join('') : '') : '')
     + '<div class="row tap" data-newdebt role="button" tabindex="0"><span class="main add">Thêm khoản nợ</span><span class="chev">+</span></div>');
 
@@ -493,10 +504,10 @@ function rMoney() {
   const byCat = {}; mon.forEach(t => byCat[t.cat] = (byCat[t.cat] || 0) + t.vnd);
   ve('#budgets', OUT_CATS.map(([id, nm]) => {
     const b = S.cfg.budgets[id] || {}, v = byCat[id] || 0;
-    if (!(b.hi > 0)) return v ? `<div class="brow"><div class="t"><span>${esc(nm)}</span><b>${money(v)}</b></div></div>` : '';
+    if (!(b.hi > 0)) return v ? `<div class="brow lm-budget-row is-unset"><div class="t"><span>${esc(nm)}</span><b>${money(v)}</b></div><small>Chưa đặt giới hạn cho nhóm này</small></div>` : '';
     const max = b.hi * 1.25, a = C.dailyAllowance(b.hi, v, NOW);
-    return `<div class="brow"><div class="t"><span>${esc(nm)}</span><b>${money(v)}</b></div><div class="bar${v > b.hi ? ' over' : ''}"><i style="width:${Math.min(v / max, 1) * 100}%"></i>${b.lo > 0 ? `<span class="mk" style="left:${b.lo / max * 100}%"></span>` : ''}<span class="mk" style="left:${b.hi / max * 100}%"></span></div><small>Giới hạn ${b.lo > 0 ? money(b.lo) + ' – ' : ''}${money(b.hi)} · ${v > b.hi ? '<span class="red">vượt ' + money(v - b.hi) + '</span>' : 'còn ' + money(b.hi - v) + ', tối đa ' + money(a.perDay) + '/ngày trong ' + a.daysLeft + ' ngày'}</small></div>`;
-  }).join('') || '<p class="empty">Chưa chi gì tháng này. Đặt ngân sách trong Cài đặt để theo dõi.</p>');
+    return `<div class="brow lm-budget-row${v > b.hi ? ' is-over' : ''}"><div class="t"><span>${esc(nm)}</span><b>${money(v)}</b></div><div class="bar${v > b.hi ? ' over' : ''}"><i style="width:${Math.min(v / max, 1) * 100}%"></i>${b.lo > 0 ? `<span class="mk" style="left:${b.lo / max * 100}%"></span>` : ''}<span class="mk" style="left:${b.hi / max * 100}%"></span></div><small>Giới hạn ${b.lo > 0 ? money(b.lo) + ' – ' : ''}${money(b.hi)} · ${v > b.hi ? '<span class="red">vượt ' + money(v - b.hi) + '</span>' : 'còn ' + money(b.hi - v) + ', tối đa ' + money(a.perDay) + '/ngày trong ' + a.daysLeft + ' ngày'}</small></div>`;
+  }).join('') || lmEmpty('gio', 'Chưa chi gì tháng này.', 'Đặt ngân sách trong Cài đặt để theo dõi từng nhóm chi.'));
 }
 
 /* ---------- Việc ---------- */
@@ -504,10 +515,12 @@ function rTasks() {
   const open = openTasks(), done = S.tasks.filter(t => t.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
   const over = open.filter(t => t.due && t.due < TODAY).sort((a, b) => a.due.localeCompare(b.due));
   const today = open.filter(t => t.due === TODAY), later = open.filter(t => t.due > TODAY).sort((a, b) => a.due.localeCompare(b.due)), none = open.filter(t => !t.due).sort((a, b) => b.id - a.id);
-  const rows = [...over.map(t => taskRow(t, '', `<span class="red">Quá hạn · ${dm(t.due)}</span>`)), ...today.map(t => taskRow(t, '<span class="tag today">Hôm nay</span>')),
-    ...later.map(t => { const d = fromKey(t.due), n = C.daysBetween(NOW, d); return taskRow(t, `<span class="tag plain">${n === 1 ? 'Mai' : n < 7 ? DOW[d.getDay()] : dm(t.due)}</span>`); }),
-    ...none.map(t => taskRow(t, '')), ...done.slice(0, 5).map(t => taskRow(t, ''))];
-  ve('#tasks', rows.join('') + (done.length ? `<div class="row tap" data-cleartasks role="button" tabindex="0"><span class="main muted">Xóa ${done.length} việc đã xong</span><span class="chev">›</span></div>` : '') || '<p class="empty">Chưa có việc nào. Gõ ở ô trên để thêm.</p>');
+  if ($('#lm-task-summary')) ve('#lm-task-summary', lmSummary([[open.length, 'việc đang mở'], [over.length, 'quá hạn', over.length ? 'is-alert' : ''], [today.length, 'đến hạn hôm nay']]));
+  const group = (title, tasks, row) => tasks.length ? [lmGroup(title, tasks.length), ...tasks.map(row)] : [];
+  const rows = [...group('Cần xử lý trước', over, t => taskRow(t, '', `<span class="red">Quá hạn · ${dm(t.due)}</span>`)), ...group('Hôm nay', today, t => taskRow(t, '<span class="tag today">Hôm nay</span>')),
+    ...group('Sắp tới', later, t => { const d = fromKey(t.due), n = C.daysBetween(NOW, d); return taskRow(t, `<span class="tag plain">${n === 1 ? 'Mai' : n < 7 ? DOW[d.getDay()] : dm(t.due)}</span>`); }),
+    ...group('Chưa đặt hạn', none, t => taskRow(t, '')), ...group('Vừa hoàn thành', done.slice(0, 5), t => taskRow(t, ''))];
+  ve('#tasks', rows.join('') + (done.length ? `<div class="row tap" data-cleartasks role="button" tabindex="0"><span class="main muted">Xóa ${done.length} việc đã xong</span><span class="chev">›</span></div>` : '') || lmEmpty('lich', 'Chưa có việc nào.', 'Gõ một việc ở ô trên, thêm hạn nếu bạn cần được nhắc.'));
 
   // lịch hẹn 14 ngày tới (từ ngày mai) và ngày quan trọng 30 ngày tới, chung một danh sách theo ngày
   const hen = []; for (let i = 1; i <= 14; i++) evOn(key(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + i))).forEach(e => hen.push([i, e]));
@@ -983,7 +996,31 @@ function hoiHai(cau, hoi) {
   $('#dlg-t').textContent = cau; $('#dlg-no').textContent = hoi[0].nhan; $('#dlg-ok').textContent = hoi[1].nhan; $('#dlg-no').onclick = mot(0); $('#dlg-ok').onclick = mot(1);
   return new Promise(res => { d.addEventListener('close', () => { $('#dlg-ok').onclick = $('#dlg-no').onclick = null; res(kq); }, { once: true }); d.showModal(); });
 }
-const traCau = text => { $('#quickin').value = text; $('#quickin').focus(); }; // trả câu lại ô ghi nhanh để sửa
+// Preview reads the same parser as submission, without converting currency or writing state.
+function quickHint() {
+  const el = $('#lm-quick-hint'); if (!el) return;
+  const text = $('#quickin').value.trim();
+  if (!text) { el.textContent = ''; delete el.dataset.kind; return; }
+  try {
+    const e = C.quickEntry(text, new Date(), S.cfg.presets, { people: S.debts.map(d => d.who), funds: S.funds.map(f => f.name) });
+    if (!e) { el.textContent = ''; delete el.dataset.kind; return; }
+    el.dataset.kind = e.hoi ? 'question' : e.type;
+    if (e.hoi) { el.textContent = 'Có nhiều cách hiểu · app sẽ hỏi khi bạn bấm Ghi. Chưa ghi.'; return; }
+    const labels = { out: 'Khoản chi', in: 'Nhận tiền', debt: 'Khoản mua hộ', lend: 'Cho mượn', borrow: 'Mình vay', payback: 'Trả nợ', save: e.withdraw ? 'Rút từ quỹ' : 'Góp vào quỹ', event: 'Lịch hẹn', annual: 'Ngày hằng năm', task: 'Việc cần làm', transfer: 'Chuyển tiền nội bộ' };
+    const parts = [e.type === 'multi' ? `${e.items.length} khoản thu chi` : labels[e.type] || 'Ghi nhanh'];
+    if (Number.isFinite(e.amt) && e.amt > 0) parts.push(money(e.amt, e.cur || 'VND'));
+    if (e.type === 'annual') parts.push(e.d + '/' + e.m);
+    else if (e.date || e.due) parts.push('ngày ' + dm(e.date || e.due));
+    if (e.type === 'event' && e.time) parts.push(e.time + (e.end ? '–' + e.end : ''));
+    if (e.type === 'transfer') parts.push('không tính thu chi');
+    if (e.sot?.length || e.sotChu) parts.push('có phần cần kiểm tra');
+    el.textContent = parts.join(' · ') + ' · Chưa ghi';
+  } catch {
+    el.textContent = 'Kiểm tra lại câu nhập hoặc mở bảng nhập đầy đủ. Chưa ghi.';
+    el.dataset.kind = 'question';
+  }
+}
+const traCau = text => { $('#quickin').value = text; quickHint(); $('#quickin').focus(); }; // trả câu lại ô ghi nhanh để sửa
 // Ngoại tệ gõ nhanh: quy ra đồng theo tỷ giá đã lưu, giữ số gốc để dòng ghi hiện "850 JPY × 170"
 const quyDong = (x, card) => { if (!x.cur || x.nt) return; const { rate } = S.rates[x.cur], k = C.fx(x.amt, rate, card ? cardOf(card).fee : 0); x.nt = { amt: x.amt, cur: x.cur, rate, base: k.base, fee: k.fee }; x.amt = k.total; };
 const tienTx = x => x.nt ? { ...x.nt, vnd: x.amt } : { amt: x.amt, cur: 'VND', rate: 1, base: x.amt, fee: 0, vnd: x.amt };
@@ -1531,7 +1568,9 @@ $('#amt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventD
 $('#cur').addEventListener('change', () => { syncRate(); previewTx(); });
 $('#taskf').addEventListener('submit', e => { e.preventDefault(); const v = $('#taskin').value.trim(); if (!v) return; addTask(v); $('#taskin').value = ''; $('#taskprev').textContent = 'Gõ kèm hạn nếu có: mai, thứ 6, 20/12…'; });
 $('#taskin').addEventListener('input', () => { const v = $('#taskin').value.trim(), r = v ? C.parseQuick(v, NOW) : null; $('#taskprev').textContent = r && r.hasDate ? 'Hạn: ' + DOW[fromKey(r.date).getDay()] + ' ' + dm(r.date) + ' · ' + r.title : 'Gõ kèm hạn nếu có: mai, thứ 6, 20/12…'; });
-$('#quickf').addEventListener('submit', e => { e.preventDefault(); const v = $('#quickin').value.trim(); if (!v) { $('#quickin').blur(); return openSheet(null, TODAY); } $('#quickin').value = ''; $('#quickin').blur(); quickAdd(v); });
+let quickHintTimer = 0;
+$('#quickin').addEventListener('input', () => { clearTimeout(quickHintTimer); quickHintTimer = setTimeout(quickHint, 120); });
+$('#quickf').addEventListener('submit', e => { e.preventDefault(); clearTimeout(quickHintTimer); const v = $('#quickin').value.trim(); if (!v) { quickHint(); $('#quickin').blur(); return openSheet(null, TODAY); } $('#quickin').value = ''; quickHint(); $('#quickin').blur(); quickAdd(v); });
 $('#v-cai').addEventListener('input', e => { if (e.target.id !== 's-them') xemDoi(); });
 $('#s-them').addEventListener('change', e => { const id = e.target.value; $('#s-bud').insertAdjacentHTML('beforeend', oNganSach(id)); chonThem(); $(`#s-bud [data-b="${id}"][data-k=hi]`).focus(); });
 addEventListener('beforeunload', e => { if (chuaLuu()) e.preventDefault(); });
