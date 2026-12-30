@@ -890,6 +890,7 @@ const gGet = () => { try { const g = JSON.parse(localStorage.getItem(GKEY)); ret
 const gSet = g => { try { if (g) localStorage.setItem(GKEY, JSON.stringify(g)); else localStorage.removeItem(GKEY); return true; } catch (e) { return false; } };
 const gSo = g => { const o = S.bank.g; return o && Array.isArray(o.da) && isFinite(o.sau) ? o : S.bank.g = { sau: g.tu, da: [], ra: '', bo: [] }; }; // da: [mã thư, giờ thư]; ra: ngày đã rà lại; bo: thư chưa đọc được
 const G_CHO = 'Đang đọc dần thư cũ, giữ app mở thêm một hai phút';
+const G_OFFLINE = 'Đang không có mạng';
 const gLuc = t => (key(new Date(t)) === TODAY ? 'lúc ' : 'ngày ' + dm(key(new Date(t))) + ' lúc ') + new Date(t).toTimeString().slice(0, 5);
 const gGoi = async (g, than) => { // thân dạng chữ, không thêm header, để không cần hỏi trước (CORS); không gửi cookie
   const c = new AbortController(), h = setTimeout(() => c.abort(), 90000);
@@ -904,8 +905,10 @@ function rGmail() {
 const gMoi = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 async function noiGmail(chu) { // chu: cả liên kết hoặc chỉ phần mã. Mã chỉ dùng một lần để cầu nối nhận khóa của máy này
   const m = String(chu || '').trim().replace(/^[^#]*#gmail=/, '').match(G_MA); if (!m) { toast('Mã kết nối Gmail không đúng, hãy lấy lại cho đủ', 5000); return; }
+  if (!navigator.onLine) return toast(G_OFFLINE, 5000);
   const cu = gGet(); if (!await ask(cu ? (cu.d === m[1] ? 'Trợ lý trên máy này đã nối với Gmail rồi. Nối lại bằng mã mới?' : 'Trợ lý trên máy này đang nối với một cầu nối KHÁC. Thay bằng cầu nối trong mã này? Chỉ đồng ý khi chính bạn vừa tạo mã.') : 'Nối Trợ lý trên máy này với Gmail của bạn để tự ghi giao dịch? Chỉ đồng ý khi chính bạn vừa tạo mã này.', cu && cu.d !== m[1] ? 'Thay' : 'Kết nối')) return;
   const n = new Date(), dau = n.getDate() > 1 && await ask('Lấy luôn các giao dịch từ đầu tháng này? Khoản đã có trong app thì được khớp, không ghi hai lần.', 'Từ đầu tháng', 'Chỉ từ hôm nay');
+  if (!navigator.onLine) return toast(G_OFFLINE, 5000); // có thể đã đứt mạng trong lúc bạn đọc hộp hỏi
   const tu = new Date(n.getFullYear(), n.getMonth(), dau ? 1 : n.getDate()).getTime(), g = { d: m[1], k: gMoi(), g: m[2], tu, ok: 0, loi: '', hong: 0 };
   if (!gSet(g)) return toast('Chưa lưu được kết nối: bộ nhớ trình duyệt đầy', 5000);
   const so = S.bank.g; S.bank.g = { sau: tu, da: [], ra: '', bo: [] }; gLast = 0;
@@ -922,15 +925,22 @@ function checkGmail() {
 }
 const gLoi = r => !r ? 'Cầu nối trả lời lạ, sẽ thử lại sau' : r.loi === 'khoa' ? 'Máy này không còn quyền đọc, hãy quét lại mã QR' : r.loi === 'ma' ? 'Mã kết nối đã dùng hoặc hết hạn, hãy lấy mã mới' : r.loi === 'gmail' ? 'Google chưa cho đọc thư. Nếu báo mãi, có thể cần cấp quyền lại trên máy tính' : 'Cầu nối báo lỗi, sẽ thử lại sau';
 async function hoiGmail(noi) { // noi: báo cả khi không có gì mới
-  let g = gGet(); if (!g || gBusy || LOCKED || !noi && (!navigator.onLine || Date.now() - gLast < (g.loi ? 3e5 : 2e4))) return;
+  let g = gGet(); if (!g || gBusy || LOCKED) return;
+  if (!navigator.onLine) { if (noi) toast(G_OFFLINE, 5000); return; }
+  // Đứt mạng giữa lần đọc: khi có mạng lại, thử ngay. Lỗi cầu nối vẫn chờ 5 phút.
+  if (!noi && g.loi !== G_OFFLINE && Date.now() - gLast < (g.loi ? 3e5 : 2e4)) return;
   gBusy = true; gLast = Date.now(); let loi = '', moi = 0; const go = [];
+  let dutMang = false;
+  const ghiDutMang = () => { dutMang = true; };
+  window.addEventListener('offline', ghiDutMang);
   try {
     for (let i = 0; i < 40; i++) {
       // mốc lùi 15 phút để không sót thư tới trễ; mỗi ngày rà lại 10 ngày một lần, phòng thư nằm trong Thư rác được chuyển ra sau
       const o = gSo(g), gui = o.da.map(x => x[0]), sau = Math.max(g.tu, o.ra === TODAY ? o.sau : Math.min(o.sau, Date.now() - 10 * 864e5)) - 9e5;
+      dutMang = false;
       const r = await gGoi(g, { sau: Math.floor(sau / 1000), bo: o.da.filter(x => x[1] > sau - 864e5).map(x => x[0]), ...(g.g ? { g: g.g } : {}) });
-      if (!r || !r.ok || !Array.isArray(r.thu)) { loi = gLoi(r); break; }
       const now = gGet(); if (!now || now.d !== g.d || now.k !== g.k) return; // vừa ngắt kết nối giữa chừng
+      if (!r || !r.ok || !Array.isArray(r.thu)) { loi = gLoi(r); break; }
       delete now.g; g = Object.assign(now, { ok: Date.now(), loi: '', hong: 0, cho: r.cho ? 1 : 0 }); gSet(g); if (LOCKED) break; // cho: Google giới hạn khoảng 100 thư mỗi phút, phút sau đọc tiếp
       const s = gSo(g), da = new Set(s.da.map(x => x[0])); if (gui.some(x => !da.has(x))) continue; // sổ vừa được khôi phục về bản cũ trong lúc chờ: câu trả lời này thiếu thư, hỏi lại
       if (!s.nhan && Array.isArray(r.nhan)) { for (const x of r.nhan) if (Array.isArray(x) && C.fold(String(x[0])).length >= 3 && BK_CATS().some(c => c[0] === x[1]) && !S.cfg.rules.some(o => C.fold(o.k) === C.fold(String(x[0])))) S.cfg.rules.push({ k: String(x[0]).slice(0, 80), cat: x[1] }); s.nhan = 1; }
@@ -941,9 +951,21 @@ async function hoiGmail(noi) { // noi: báo cả khi không có gì mới
       if (thu.length || !r.con && s.ra !== TODAY) { s.da = [...s.da, ...thu.map(t => [t.id, t.t])].slice(-2000); s.sau = Math.max(s.sau, ...thu.map(t => t.t)); if (!r.con) s.ra = TODAY; persist(); }
       if (/^CHƯA LƯU/.test(SAVE_ERR) || !r.con || r.cho || !thu.length) break;
     }
-  } catch (e) { loi = navigator.onLine ? 'Không gọi được cầu nối, sẽ thử lại sau' : 'Đang không có mạng'; }
-  finally { gBusy = false; const x = gGet(); if (x && loi) { x.hong = (x.hong || 0) + 1; x.loi = x.hong >= 5 && /^Không gọi/.test(loi) ? 'Không gọi được cầu nối nhiều lần liền. Có thể Google cần bạn cấp quyền lại trên máy tính' : loi; gSet(x); } rGmail(); }
+  } catch (e) {
+    const now = gGet(); if (!now || now.d !== g.d || now.k !== g.k) return;
+    loi = dutMang || !navigator.onLine ? G_OFFLINE : 'Không gọi được cầu nối, sẽ thử lại sau';
+  } finally {
+    window.removeEventListener('offline', ghiDutMang); gBusy = false;
+    const x = gGet();
+    if (x && loi) {
+      if (loi !== G_OFFLINE) x.hong = (x.hong || 0) + 1;
+      x.loi = x.hong >= 5 && /^Không gọi/.test(loi) ? 'Không gọi được cầu nối nhiều lần liền. Có thể Google cần bạn cấp quyền lại trên máy tính' : loi;
+      gSet(x);
+    }
+    rGmail();
+  }
   if (autoBank() && (moi || go.length || S.bank.wait.some(it => it.tu))) bankSave(true, go); else if (moi) { rBank(); toast(moi + ' giao dịch mới chờ bạn duyệt' + (go.length ? ' · ' + cauGo(go) : ''), 6000); } else if (noi) { const x = gGet(); toast(loi || (x && x.cho ? G_CHO : 'Không có giao dịch mới'), 5000); }
+  if (loi === G_OFFLINE && navigator.onLine) return hoiGmail(); // sự kiện online tới trong khi yêu cầu cũ còn bận
 }
 
 /* ---------- ghi nhanh: ô trên trang Hôm nay và Phím tắt trên màn hình chính (#q=…) ---------- */
