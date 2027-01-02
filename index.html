@@ -339,15 +339,19 @@ body[data-theme=xam] .seg button[aria-checked=true],body[data-theme=den] .seg bu
 </style>
 <div class="panel" id="panel" hidden role="dialog" aria-label="Giao diện đọc">
   <div class="ph"><b>Giao diện đọc</b><button id="reset">Đặt lại</button></div>
-  <div class="row"><div class="k">Nền</div>
-    <div class="themes" role="radiogroup" id="themes">
-      <button class="th" role="radio" data-v="sang"><i style="background:#fff;color:#1D1D1F">Aa</i>Sáng</button>
-      <button class="th" role="radio" data-v="giay"><i style="background:#F7F4EE;color:#1F1B16">Aa</i>Kem</button>
-      <button class="th" role="radio" data-v="xam"><i style="background:#1C1C1E;color:#E8E6E1">Aa</i>Xám đêm</button>
-      <button class="th" role="radio" data-v="den"><i style="background:#000;color:#BDBAB4">Aa</i>Đen</button>
-    </div></div>
+  <div class="row"><div class="k">Ánh sáng khi đọc</div>
+    <div class="themes" role="radiogroup" aria-label="Ánh sáng khi đọc" id="themes">
+<button class="th" role="radio" data-v="eink"><i style="background:#e3e3df;color:#20201f">Aa</i>Giấy điện tử</button>
+<button class="th" role="radio" data-v="sang"><i style="background:#ffffff;color:#1d1d1f">Aa</i>Phòng sáng</button>
+<button class="th" role="radio" data-v="chieu"><i style="background:#eaddc6;color:#352c24">Aa</i>Chiều muộn</button>
+<button class="th" role="radio" data-v="xam"><i style="background:#1c1c1e;color:#e8e6e1">Aa</i>Đêm có đèn</button>
+<button class="th" role="radio" data-v="toi"><i style="background:#121110;color:#bfb29d">Aa</i>Phòng tối</button>
+<button class="th" role="radio" data-v="giay"><i style="background:#f7f4ee;color:#1f1b16">Aa</i>Kem</button>
+<button class="th" role="radio" data-v="den"><i style="background:#000000;color:#bdbab4">Aa</i>Đen</button>
+<button class="th" role="radio" data-v="auto"><i style="background:#79756c;color:#fff">Aa</i>Theo giờ</button>
+</div><p id="lightHint" aria-live="polite"></p></div>
   <div class="row only-flow"><div class="k">Kiểu chữ</div>
-    <div class="seg" role="radiogroup" id="font"><button role="radio" data-v="newsreader" style="font-family:'Newsreader',serif;font-size:14px">Newsreader</button><button role="radio" data-v="literata" style="font-family:'Literata',serif">Literata</button><button role="radio" data-v="bevn">Không chân</button><button role="radio" data-v="system">Hệ thống</button></div></div>
+    <div class="seg" role="radiogroup" id="font"><button role="radio" data-v="newsreader" style="font-family:'Newsreader',serif;font-size:14px">Newsreader</button><button role="radio" data-v="literata" style="font-family:'Literata',serif">Literata</button><button role="radio" data-v="bevn">Be Vietnam Pro</button><button role="radio" data-v="nunito" style="font-family:Nunito">Nunito</button><button role="radio" data-v="lora" style="font-family:Lora">Lora</button><button role="radio" data-v="system">Hệ thống</button></div></div>
   <div class="row only-flow"><div class="k">Cỡ chữ<span id="fsV"></span></div>
     <div class="slider"><span class="sm">A</span><input type="range" id="fs" min="14" max="30" step="1" aria-label="Cỡ chữ"><span class="lg">A</span></div></div>
   <div class="row only-paged"><div class="k">Thu phóng trang<span id="zV"></span></div>
@@ -360,6 +364,7 @@ body[data-theme=xam] .seg button[aria-checked=true],body[data-theme=den] .seg bu
     <div class="seg" role="radiogroup" id="speed"><button role="radio" data-v="0.7">Chậm</button><button role="radio" data-v="1">Vừa</button><button role="radio" data-v="1.5">Nhanh</button></div></div>
   <button class="maytinh tog" role="switch" id="smooth"><span>Cuộn mượt bằng chuột<small>Tắt để dùng kiểu cuộn gốc của Windows</small></span><i class="sw"></i></button>
   <button class="tog only-flow" role="switch" id="justify"><span>Căn đều hai bên</span><i class="sw"></i></button>
+  <button class="tog" role="switch" id="eyeRest" aria-checked="false"><span>Nhắc nghỉ mắt<small>Sau mỗi 20 phút đọc, nhìn xa khoảng 6 m trong 20 giây.</small></span><i class="sw"></i></button>
   <div class="row" id="folderRow" hidden><div class="k">Thư mục sách trên máy<span id="folderName"></span></div>
     <div class="field"><button class="btn ghost" id="folderGo" style="flex:1">Chọn thư mục sách…</button></div></div>
   <div class="row l-only mv"><div class="k">Vị trí đọc giữa các máy</div>
@@ -464,6 +469,16 @@ body{background:transparent}
 { const a = document.getElementById('app'), f = () => GiaoDien.top(a.dataset.view === 'reader' ? getComputedStyle(document.body).getPropertyValue('--paper').trim() : null);
   new MutationObserver(f).observe(a, { attributeFilter: ['data-view'] }); new MutationObserver(f).observe(document.body, { attributeFilter: ['data-theme'] }); }
 </script>
+<style>
+@font-face{font-family:Nunito;src:url(fonts/Nunito.ttf);font-display:swap}
+@font-face{font-family:Lora;src:url(fonts/Lora.ttf);font-display:swap}
+#themes,#font{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#font{border-radius:24px}#font button{min-height:44px;white-space:normal}
+#lightHint{font-size:13px;line-height:1.5;margin:12px 0 0;color:var(--ink)}
+body[data-light=eink],body[data-light=chieu],body[data-light=toi]{
+ --paper:var(--reader-bg);--ink:var(--reader-fg);--sheet:var(--paper);--glass:var(--paper);--accent:var(--ink);--side:var(--paper);--ink2:var(--ink);--ink3:var(--ink)}
+body:is([data-light=eink],[data-light=chieu],[data-light=toi]) .pg{background:var(--paper)}
+</style>
 <script src="vendor/jszip.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -6,7 +6,7 @@ import { Store, bookId, idbGet, idbPut, idbKeys } from './store.js';
 const $ = s => document.querySelector(s);
 const app = $('#app'), side = $('#side');
 const store = new Store();
-const DEF = { theme: 'giay', fs: 20, font: 'newsreader', lh: 1.7, measure: 680, justify: true, speed: 1, smooth: true, zoom: 100, side: true };
+const DEF = { theme: 'eink', fs: 20, font: 'newsreader', lh: 1.7, measure: 680, justify: true, speed: 1, smooth: true, zoom: 100, side: true };
 const S = () => ({ ...DEF, ...store.settings });
 
 let filter = 'all', query = '', tab = 'toc';
@@ -49,11 +49,95 @@ function friendly(e) {
 
 // ---------- cài đặt hiển thị ----------
 let kieuCu = '';
+function byHour(h) {
+  if (h < 6 || h >= 22) return 'toi';
+  if (h >= 19) return 'xam';
+  if (h >= 16) return 'chieu';
+  return 'eink';
+}
+const lightModes = [
+ [
+  "eink",
+  "Giấy điện tử",
+  "#e3e3df",
+  "#20201f",
+  "giay",
+  "Nền xám trung tính. Nếu thấy chói, giảm độ sáng màn hình."
+ ],
+ [
+  "sang",
+  "Phòng sáng",
+  "#ffffff",
+  "#1d1d1f",
+  "sang",
+  "Tránh để cửa sổ hoặc đèn phản chiếu trên màn hình."
+ ],
+ [
+  "chieu",
+  "Chiều muộn",
+  "#eaddc6",
+  "#352c24",
+  "giay",
+  "Giấy ngả vàng. Khi phòng tối dần, thử bật đèn dịu."
+ ],
+ [
+  "xam",
+  "Đêm có đèn",
+  "#1c1c1e",
+  "#e8e6e1",
+  "xam",
+  "Nếu chữ sáng quá, thử chế độ Phòng tối."
+ ],
+ [
+  "toi",
+  "Phòng tối",
+  "#121110",
+  "#bfb29d",
+  "den",
+  "Nếu có thể, bật đèn dịu và chỉnh độ sáng iPhone để chữ vẫn dễ đọc."
+ ],
+ [
+  "giay",
+  "Kem",
+  "#f7f4ee",
+  "#1f1b16",
+  "giay",
+  "Nền giấy ấm nhẹ."
+ ],
+ [
+  "den",
+  "Đen",
+  "#000000",
+  "#bdbab4",
+  "den",
+  "Nếu chữ bị nhòe viền, thử nền xám."
+ ]
+];
+function lighting(key, hour = new Date().getHours()) {
+  const chosen = key === 'auto' ? byHour(hour) : key;
+  return lightModes.find(m => m[0] === chosen) || lightModes[0];
+}
+
+function applyLight(key) {
+  const [id, name, bg, fg, base, hint] = lighting(key);
+  const body = document.body;
+  body.style.setProperty('--reader-bg', bg);
+  body.style.setProperty('--reader-fg', fg);
+  body.dataset.light = id;
+  body.dataset.theme = base;
+  if ($('#lightHint')) $('#lightHint').textContent = name + ' · ' + hint + (key === 'auto' ? ' Theo giờ máy · 6h giấy điện tử, 16h chiều muộn, 19h đêm có đèn, 22h phòng tối. Không đo ánh sáng phòng.' : '');
+}
+function refreshLight() {
+  if (!document.hidden && S().theme === 'auto' && document.body.dataset.light !== byHour(new Date().getHours())) applyLight('auto');
+}
+document.addEventListener('visibilitychange', refreshLight);
+setInterval(refreshLight, 30000);
+
 function applySettings(relayout = true) {
   const s = S(), kieu = [s.fs, s.font, s.lh, s.measure, s.justify].join(), doi = kieu !== kieuCu; kieuCu = kieu; // chỉ đổi màu giấy, tốc độ… thì không dàn lại cả cuốn
-  document.body.dataset.theme = s.theme;
+  applyLight(s.theme);
   const r = document.documentElement.style;
-  const font = s.font === 'bevn' ? "'Be Vietnam Pro',system-ui,sans-serif" : s.font === 'system' ? "'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif" : s.font === 'literata' ? "'Literata',Georgia,serif" : "var(--serif)";
+  const font = s.font === 'nunito' ? "Nunito,system-ui,sans-serif" : s.font === 'lora' ? "Lora,Georgia,serif" : s.font === 'bevn' ? "'Be Vietnam Pro',system-ui,sans-serif" : s.font === 'system' ? "'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif" : s.font === 'literata' ? "'Literata',Georgia,serif" : "var(--serif)";
   const apply = () => {
     r.setProperty('--fs', s.fs + 'px'); r.setProperty('--lh', s.lh); r.setProperty('--measure', s.measure + 'px');
     r.setProperty('--bookfont', font); r.setProperty('--align', s.justify ? 'justify' : 'left');
@@ -73,8 +157,24 @@ function applySettings(relayout = true) {
   $('#measure').value = s.measure; $('#mV').textContent = `~${Math.round(s.measure / (s.fs * 0.5))} ký tự/dòng`;
   $('#lhV').textContent = String(s.lh).replace('.', ',');
   $('#spV').textContent = { 0.7: 'Chậm', 1: 'Vừa', 1.5: 'Nhanh' }[s.speed] || '';
+  $('#eyeRest')?.setAttribute('aria-checked', !!s.eyeRest);
   $('#smooth').setAttribute('aria-checked', s.smooth); $('#justify').setAttribute('aria-checked', s.justify);
 }
+let eyeElapsed = 0, lastEyeTick = performance.now();
+function tickEyes() {
+  const now = performance.now(), delta = Math.min(5000, now - lastEyeTick);
+  lastEyeTick = now;
+  if (!store.settings.eyeRest) { eyeElapsed = 0; return; }
+  if (document.hidden || !cur?.ready || app.dataset.view !== 'reader' || !$('#panel').hidden) return;
+  eyeElapsed += delta;
+  if (eyeElapsed >= 1200000 && !$('#toast').classList.contains('on')) {
+    eyeElapsed = 0;
+    toast('Nghỉ mắt một chút · Nhìn xa khoảng 6 m trong 20 giây.', 7000);
+  }
+}
+document.addEventListener('visibilitychange', () => { lastEyeTick = performance.now(); });
+setInterval(tickEyes, 5000);
+
 function set(patch) { store.saveSettings(patch); applySettings(); }
 
 // ---------- thư viện ----------
@@ -779,6 +879,10 @@ function bind() {
     // cập nhật số ngay, dàn lại trang sau khi kéo xong một chút để không giật
     if (id === 'fs') $('#fsV').textContent = v + ' px'; if (id === 'zoom') $('#zV').textContent = v + '%';
     clearTimeout(rT); rT = setTimeout(() => set({ [id]: v }), 90);
+  });
+  $('#eyeRest')?.addEventListener('click', () => {
+    eyeElapsed = 0; lastEyeTick = performance.now();
+    set({ eyeRest: !S().eyeRest });
   });
   $('#smooth').onclick = () => set({ smooth: !S().smooth });
   $('#justify').onclick = () => set({ justify: !S().justify });
